@@ -94,7 +94,7 @@ test('locked temporary Word files do not turn a successful PDF preview into an e
     const output=await preview('ssow','ssow-locked',0);
     assert.equal(cleanupAttempted,true);
     assert.equal(output.ok,true);
-    assert.match(output.data,/^data:application\\/pdf;base64,/);
+    assert.ok(output.data.startsWith('data:application/pdf;base64,'));
     assert.deepEqual(Buffer.from(x.attachment.data.split(',')[1],'base64'),x.bytes);
   } finally {x.cleanup()}
 });
