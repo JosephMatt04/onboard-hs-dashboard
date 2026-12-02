@@ -175,7 +175,14 @@ app.whenReady().then(() => {
   ipcMain.handle('backup:now',()=>backupNow());
   ipcMain.handle('permit:savepdf',(_event,html,reference)=>savePermitPDF(html,reference));
   ipcMain.handle('attachments:open',(_event,section,id,index)=>openSavedAttachment(section,id,index));
-  ipcMain.handle('attachments:preview-pdf',(_event,section,id,index)=>previewSavedOfficeAttachment(section,id,index));
+  ipcMain.handle('attachments:preview-pdf',async(_event,section,id,index)=>{
+    try {
+      const response=await previewSavedOfficeAttachment(section,id,index);
+      return {...response, engineVersion:app.getVersion()};
+    } catch (error) {
+      return {ok:false,error:'Preview engine error: '+String(error?.message||error),engineVersion:app.getVersion()};
+    }
+  });
   ipcMain.on('records:read', (event) => {event.returnValue = readRecords();});
   ipcMain.on('records:write', (event, data) => {event.returnValue = writeRecords(data);});
   ipcMain.handle('records:location', () => path.dirname(dbFile()));
