@@ -57,6 +57,15 @@ test('SSOW preview defaults to full-page fit and supports width fit without modi
  assert.ok(preview.includes("fitWidth.onclick=()=>setFit('width')"));
  assert.ok(html.includes('.ssow-document-preview .preview-frame{display:block;width:100%'));
 });
+test('Office document preview cannot leave the dashboard on a perpetual preparing spinner',()=>{
+ const begin=inline.indexOf('async function previewAttachment('),end=inline.indexOf('function fileAsDataURL(',begin);
+ const preview=inline.slice(begin,end);
+ assert.ok(preview.includes('Promise.race(['));
+ assert.ok(preview.includes('window.onboardDesktop.previewAttachmentPdf(k,id,index)'));
+ assert.ok(preview.includes('Word preview timed out'));
+ assert.ok(preview.includes('35000'));
+ assert.ok(preview.includes("addAction('Open in '+(spreadsheet?'Excel':'Word')"));
+});
 test('SSOW attachment preview has full-screen toggle and a way to return',()=>{
  const begin=inline.indexOf('async function previewAttachment('),end=inline.indexOf('function fileAsDataURL(',begin);
  assert.ok(begin>=0&&end>begin);
