@@ -89,7 +89,19 @@ function convertWithMicrosoftOffice(source, destination, options = {}) {
   });
 }
 
-function createOfficePreview({readRecords, tempDirectory, convertPdf = convertWithMicrosoftOffice}) {
+async function cleanupPreviewTempFolder(folder) {
+  // Microsoft Office may release its COM file handles after export has completed.
+  // Windows can report EBUSY/EPERM for that short period; retry before giving up.
+  try {
+    await fs.promises.rm(folder, {recursive: true, force: true, maxRetries: 12, retryDelay: 200});
+  } catch (error) {
+    // Cleanup must never replace a successfully rendered PDF with a false preview error.
+    // The folder contains only a disposable copy in the OS temp location.
+    console.warn('Temporary Office preview cleanup deferred:', error.code || error.message);
+  }
+}
+
+function createOfficePreview({readRecords, tempDirectory, convertPdf = convertWithMicrosoftOffice, cleanupTemp = cleanupPreviewTempFolder}) {
   return async function previewSavedOfficeAttachment(section, id, index) {
     let tempFolder;
     try {
@@ -120,7 +132,10 @@ function createOfficePreview({readRecords, tempDirectory, convertPdf = convertWi
     } catch (error) {
       return {ok: false, error: error.message};
     } finally {
-      if (tempFolder) await fs.promises.rm(tempFolder, {recursive: true, force: true});
+      if (tempFolder) {
+        try { await cleanupTemp(tempFolder); }
+        catch (error) { console.warn('Temporary Office preview cleanup deferred:', error.code || error.message); }
+      }
     }
   };
 }
