@@ -78,7 +78,7 @@ function convertWithMicrosoftOffice(source, destination, options = {}) {
   return new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', OFFICE_PDF_SCRIPT], {
       windowsHide: true,
-      timeout: 90000,
+      timeout: 40000,
       maxBuffer: 1024 * 1024,
       env: {...process.env, ONBOARD_PREVIEW_SOURCE: source, ONBOARD_PREVIEW_PDF: destination, ONBOARD_PREVIEW_SECTION: options?.section || ''}
     }, (error, _stdout, stderr) => {
