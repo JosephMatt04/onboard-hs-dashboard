@@ -6605,7 +6605,10 @@ async function previewAttachment(a,k,id){
    if(index>=0&&typeof window.onboardDesktop?.previewAttachmentPdf==='function'){
     info.textContent='Preparing the original page layout in '+(spreadsheet?'Microsoft Excel':'Microsoft Word')+'… This may take a moment.';
     try{
-     const converted=await window.onboardDesktop.previewAttachmentPdf(k,id,index);
+     const converted=await Promise.race([
+      window.onboardDesktop.previewAttachmentPdf(k,id,index),
+      new Promise((_,reject)=>setTimeout(()=>reject(Error('Word preview timed out. Use Open in Word to view the original; the dashboard is still responsive.')),35000))
+     ]);
      if(root.querySelector('#preview-info')!==info)return;
      if(!converted?.ok||!/^data:application\/pdf;base64,/.test(converted.data||''))throw Error((converted?.error||'No PDF was produced')+(converted?.engineVersion?' (preview engine '+converted.engineVersion+')':''));
      displayPdf({name:'office-preview.pdf',type:'application/pdf',data:converted.data},'Original Office document layout');
