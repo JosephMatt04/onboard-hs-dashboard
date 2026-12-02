@@ -82,6 +82,23 @@ test('Failed conversion keeps the original and cleans up temporary Office files'
   } finally { x.cleanup(); }
 });
 
+test('locked temporary Word files do not turn a successful PDF preview into an error', async () => {
+  const x = fixture('BHS Corrugator RA05.docx');
+  x.saved.ssow = [{id:'ssow-locked',attachments:[x.attachment]}];
+  try {
+    let cleanupAttempted=false;
+    const preview=createOfficePreview({readRecords:x.readRecords,tempDirectory:()=>x.temp,
+      convertPdf:async (_source,destination)=>fs.writeFileSync(destination,'%PDF-1.7\\nMock'),
+      cleanupTemp:async () => {cleanupAttempted=true;const error=new Error('resource busy or locked');error.code='EBUSY';throw error;}
+    });
+    const output=await preview('ssow','ssow-locked',0);
+    assert.equal(cleanupAttempted,true);
+    assert.equal(output.ok,true);
+    assert.match(output.data,/^data:application\\/pdf;base64,/);
+    assert.deepEqual(Buffer.from(x.attachment.data.split(',')[1],'base64'),x.bytes);
+  } finally {x.cleanup()}
+});
+
 test('SSOW Word previews fit wide tables to page using only temporary conversion and preserve original', async () => {
   const x = fixture('BHS Corrugator SSOW.doc', Buffer.from('unchanged original Word attachment'));
   let convertedOptions;
