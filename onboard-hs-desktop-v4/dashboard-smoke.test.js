@@ -97,6 +97,19 @@ test('Boot claims display essential fields first and keep unknown payment detail
  assert.ok(html.includes('Payment and administration <span>Optional · complete later'));
  assert.ok(html.includes('.boot-claim-compact-grid textarea.field{min-height:68px;height:76px'));
 });
+test('Accident Register has a compact entry form and optional investigation details',()=>{
+ const {dashboard}=harness({locked:false});
+ assert.equal(dashboard.config.incidents.name,'Accident Register');
+ assert.equal(dashboard.config.incidents.short,'Accidents');
+ const fields=dashboard.config.incidents.fields;
+ for(const name of ['date','type','location','description','status'])assert.equal(fields.find(x=>x[0]===name)?.[3],true,name);
+ for(const name of ['actions','witnesses','learning'])assert.equal(Boolean(fields.find(x=>x[0]===name)?.[3]),false,name);
+ assert.ok(fields.find(x=>x[0]==='type')[4].includes('Incident'),'Historical incident records remain editable');
+ assert.ok(fields.find(x=>x[0]==='type')[4].includes('Accident'));
+ assert.ok(html.includes("k==='incidents'?(()=>{const byField="));
+ assert.ok(html.includes('Investigation and follow-up <span>Optional · add later'));
+ assert.ok(html.includes('.accident-compact-grid textarea.field'));
+});
 test('all registers render their current workflows without crashing',()=>{
  const {dashboard,elem}=harness({locked:false});
  const names=Object.keys(dashboard.config);
