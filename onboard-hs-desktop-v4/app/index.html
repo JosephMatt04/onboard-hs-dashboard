@@ -2728,6 +2728,19 @@ html[data-theme="dark"] body .ppe-secondary-tabs button.active{background:#344e3
 <script>
 (window.browserReady||Promise.resolve()).then(()=>{
 'use strict';
+// Spellcheck is installed in the refreshable UI too, not only the desktop bundle.
+// Leave scanner codes and explicitly disabled input fields untouched.
+document.documentElement.lang='en-GB';
+function enableFormSpelling(target){
+ if(!target||typeof target.matches!=='function')return;
+ if(!target.matches('textarea, input, [contenteditable="true"], [contenteditable=""]'))return;
+ if(target.matches('[spellcheck="false"], [data-no-spellcheck], input[type="search"]'))return;
+ if(target.matches('input')&&!['text',''].includes((target.getAttribute('type')||'text').toLowerCase()))return;
+ target.setAttribute('spellcheck','true');
+ target.setAttribute('lang','en-GB');
+}
+document.addEventListener('focusin',event=>enableFormSpelling(event.target),true);
+document.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable=""]').forEach(enableFormSpelling);
 /* Offline QR encoding by Kazuhiko Arase, MIT licensed, github.com/kazuhikoarase/qrcode-generator */
 //---------------------------------------------------------------------
 //
