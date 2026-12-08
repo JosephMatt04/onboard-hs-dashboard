@@ -1,0 +1,32 @@
+name: Check Refreshable Dashboard
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'onboard-hs-desktop-v4/app/index.html'
+      - 'onboard-hs-desktop-v4/dashboard-smoke.test.js'
+      - 'onboard-hs-desktop-v4/live-ui-updates.test.js'
+      - '.github/workflows/check-dashboard-ui.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: onboard-hs-desktop-v4
+    steps:
+      - name: Check out dashboard
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check dashboard interface and regression tests
+        run: |
+          npm run test:dashboard
+          npm run test:live-ui
