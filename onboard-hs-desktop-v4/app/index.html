@@ -2728,19 +2728,6 @@ html[data-theme="dark"] body .ppe-secondary-tabs button.active{background:#344e3
 <script>
 (window.browserReady||Promise.resolve()).then(()=>{
 'use strict';
-// Spellcheck is installed in the refreshable UI too, not only the desktop bundle.
-// Leave scanner codes and explicitly disabled input fields untouched.
-document.documentElement.lang='en-GB';
-function enableFormSpelling(target){
- if(!target||typeof target.matches!=='function')return;
- if(!target.matches('textarea, input, [contenteditable="true"], [contenteditable=""]'))return;
- if(target.matches('[spellcheck="false"], [data-no-spellcheck], input[type="search"]'))return;
- if(target.matches('input')&&!['text',''].includes((target.getAttribute('type')||'text').toLowerCase()))return;
- target.setAttribute('spellcheck','true');
- target.setAttribute('lang','en-GB');
-}
-document.addEventListener('focusin',event=>enableFormSpelling(event.target),true);
-document.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable=""]').forEach(enableFormSpelling);
 /* Offline QR encoding by Kazuhiko Arase, MIT licensed, github.com/kazuhikoarase/qrcode-generator */
 //---------------------------------------------------------------------
 //
@@ -6737,6 +6724,20 @@ function handleAction(action,k,id){if(k&&pinRestricted(k)){closeModal();go(k);re
 async function exportBackup(){if(window.browserSavePending){try{await window.browserSavePending()}catch(error){console.warn('A local save failed; exporting the current in-memory records instead',error);alert('A local save failed. This backup will contain the current records still visible in the dashboard. Save the backup securely before closing this tab.')}}const blob=new Blob([JSON.stringify({app:'Onboard Corrugated H&S Dashboard',version:2,exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'});const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=`onboard-hs-backup-${new Date().toISOString().slice(0,10)}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);toast('Backup exported')}
 function importBackup(){const input=document.createElement('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{const file=input.files?.[0];if(!file)return;try{if(file.size>300_000_000)throw Error('File is too large (maximum 300 MB).');const parsed=JSON.parse(await file.text());if(parsed?.app!=='Onboard Corrugated H&S Dashboard'||![1,2].includes(parsed.version))throw Error('Not a compatible dashboard backup.');const data=parsed.data;if(data&&data.assets===undefined)data.assets=[];if(data&&data.ppeStock===undefined)data.ppeStock=[];if(data&&data.ppeTransactions===undefined)data.ppeTransactions=[];if(data&&data.ppeUnits===undefined)data.ppeUnits=[];if(data&&data.ppeAllocations===undefined)data.ppeAllocations=[];if(data&&data.ppeStockAdjustments===undefined)data.ppeStockAdjustments=[];if(!Array.isArray(data?.ppeUnits)||data.ppeUnits.length>100000||!data.ppeUnits.every(u=>u&&typeof u.id==='string'&&typeof u.itemId==='string'&&typeof u.itemName==='string'&&typeof u.barcode==='string'&&/^OI[0-9]{3,7}$/.test(u.barcode)&&['In Stock','Issued'].includes(u.status)&&typeof u.issuedTo==='string'&&typeof u.issuedAt==='string'))throw Error('Invalid individual PPE register in backup.');if(!Array.isArray(data?.ppeTransactions)||data.ppeTransactions.length>100000||!data.ppeTransactions.every(t=>t&&typeof t.id==='string'&&t.id.length<100&&['issue','receive'].includes(t.type)&&typeof t.itemId==='string'&&typeof t.barcode==='string'&&/^(OC|OI)[0-9]{3,7}$/.test(t.barcode)&&typeof t.itemName==='string'&&Number.isSafeInteger(t.quantity)&&t.quantity>0&&t.quantity<=1000000&&Number.isSafeInteger(t.before)&&t.before>=0&&Number.isSafeInteger(t.after)&&t.after>=0&&t.after===t.before+(t.type==='issue'?-t.quantity:t.quantity)&&typeof t.timestamp==='string'&&!Number.isNaN(Date.parse(t.timestamp))&&typeof t.recordedBy==='string'&&typeof t.employee==='string'&&typeof t.notes==='string'))throw Error('Invalid PPE movement history in backup.');if(data&&data.training===undefined)data.training=[];for(const key of extraModuleKeys)if(data&&data[key]===undefined)data[key]=[];if(!data||!Object.keys(config).every(k=>Array.isArray(data[k])&&data[k].length<=10000&&data[k].every(r=>r&&typeof r.id==='string'&&config[k].fields.every(([f,,type])=>type==='checkbox'?typeof r[f]==='boolean':type==='number'?typeof r[f]==='number'&&r[f]>=0&&r[f]<=30:(!f||typeof r[f]==='string'||(r[f]===undefined&&!config[k].fields.find(x=>x[0]===f)[3]))))))throw Error('Backup contains invalid records.');if(!Object.values(data).flat().every(r=>r.attachments===undefined||(Array.isArray(r.attachments)&&r.attachments.every(a=>a&&typeof a.name==='string'&&a.name.length<250&&allowedExtensions.test(a.name)&&typeof a.size==='number'&&a.size>0&&a.size<=MAX_FILE_BYTES&&typeof a.data==='string'&&/^data:[^,]*;base64,/.test(a.data)&&a.data.length<22000000))))throw Error('Backup contains invalid attachments.');if(bytesUsed(data)>MAX_TOTAL_BYTES)throw Error('Backup exceeds the 200 MB attachment limit.');if(!confirm('Importing will REPLACE every current record. Continue?'))return;const old=db;db=data;if(!save()){db=old;return}if(window.browserSavePending)await window.browserSavePending();render();toast('Backup imported')}catch(err){alert('Import failed: '+err.message)}};input.click()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+// Spellcheck is installed in the refreshable UI too, not only the desktop bundle.
+// Leave scanner codes and explicitly disabled input fields untouched.
+document.documentElement.lang='en-GB';
+function enableFormSpelling(target){
+ if(!target||typeof target.matches!=='function')return;
+ if(!target.matches('textarea, input, [contenteditable="true"], [contenteditable=""]'))return;
+ if(target.matches('[spellcheck="false"], [data-no-spellcheck], input[type="search"]'))return;
+ if(target.matches('input')&&!['text',''].includes((target.getAttribute('type')||'text').toLowerCase()))return;
+ target.setAttribute('spellcheck','true');
+ target.setAttribute('lang','en-GB');
+}
+document.addEventListener('focusin',event=>enableFormSpelling(event.target),true);
+document.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable=""]').forEach(enableFormSpelling);
+
 const refreshUiButton=document.getElementById('refresh-interface');
 if(refreshUiButton&&window.onboardDesktop?.refreshDashboard){refreshUiButton.hidden=false;refreshUiButton.onclick=async()=>{
  refreshUiButton.disabled=true;refreshUiButton.textContent='↻ Refreshing…';
