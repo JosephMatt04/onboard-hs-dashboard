@@ -145,3 +145,24 @@ Promise.resolve(window.browserReady).then(async()=>{
 });
 window.addEventListener('pagehide',()=>{if(timer){clearTimeout(timer);timer=null}if(dirty&&enabled)flush()});
 })();
+
+
+// Enable UK-English spelling suggestions in dynamically generated dashboard forms.
+// This does not silently rewrite safety-critical wording or stored records.
+(function enableDashboardSpelling(){
+ 'use strict';
+ function prepareField(target){
+  if(!target||typeof target.matches!=='function')return;
+  const editable=target.matches('textarea, input, [contenteditable="true"], [contenteditable=""]');
+  if(!editable)return;
+  if(target.matches('input')&&!['text','search',''].includes((target.getAttribute('type')||'text').toLowerCase()))return;
+  if(target.matches('[data-no-spellcheck], [spellcheck="false"], input[type="search"]'))return;
+  target.setAttribute('spellcheck','true');
+  target.setAttribute('lang','en-GB');
+ }
+ document.addEventListener('focusin',event=>prepareField(event.target),true);
+ document.addEventListener('DOMContentLoaded',()=>{
+  document.documentElement.setAttribute('lang','en-GB');
+  document.querySelectorAll('textarea, input, [contenteditable="true"], [contenteditable=""]').forEach(prepareField);
+ });
+})();
