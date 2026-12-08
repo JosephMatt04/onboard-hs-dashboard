@@ -1,5 +1,5 @@
 'use strict';
-const {app, BrowserWindow, ipcMain, dialog, shell} = require('electron');
+const {app, BrowserWindow, ipcMain, dialog, shell, Menu, session} = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -153,6 +153,30 @@ function createWindow() {
     webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}
   });
   mainWindow.setMenuBarVisibility(false);
+  // Electron does not supply a default right-click menu for editable fields.
+  // Offer native spelling suggestions without automatically changing safety wording.
+  mainWindow.webContents.on('context-menu', (_event, params) => {
+    if (!params.isEditable) return;
+    const suggestions = (params.dictionarySuggestions || []).slice(0, 8);
+    const entries = suggestions.map(word => ({
+      label: word,
+      click: () => mainWindow.webContents.replaceMisspelling(word)
+    }));
+    if (params.misspelledWord) {
+      if (!suggestions.length) entries.push({label:'No spelling suggestions',enabled:false});
+      entries.push({type:'separator'});
+      entries.push({
+        label:'Add to dictionary',
+        click:() => mainWindow.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord)
+      });
+      entries.push({type:'separator'});
+    }
+    entries.push(
+      {role:'undo'}, {role:'redo'}, {type:'separator'},
+      {role:'cut'}, {role:'copy'}, {role:'paste'}, {role:'selectAll'}
+    );
+    Menu.buildFromTemplate(entries).popup({window:mainWindow});
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({action:'deny'}));
   mainWindow.webContents.on('will-navigate', (event, url) => {
     const allowed=new Set([require('node:url').pathToFileURL(bundledUi).href,require('node:url').pathToFileURL(liveUiUpdates.liveFile).href]);
@@ -165,6 +189,8 @@ function createWindow() {
   });
 }
 app.whenReady().then(() => {
+  // British English spelling, including in dynamically created dashboard forms.
+  session.defaultSession.setSpellCheckerLanguages(['en-GB']);
   loadBackupPreferences();
   ipcMain.on('pin:status',(event)=>{event.returnValue=sectionPin.status()});
   ipcMain.handle('pin:verify',(_event,pin)=>sectionPin.verify(pin));
