@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'onboard-hs-desktop-v4/**'
+      - '!onboard-hs-desktop-v4/app/index.html' # UI-only changes use Refresh dashboard; no Windows installer
       - '.github/workflows/build-windows.yml'
 
 permissions:
