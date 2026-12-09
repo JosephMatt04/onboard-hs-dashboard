@@ -2,6 +2,12 @@ name: Check Refreshable Dashboard
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'onboard-hs-desktop-v4/app/index.html'
+      - 'onboard-hs-desktop-v4/dashboard-smoke.test.js'
+      - '.github/workflows/check-dashboard-ui.yml'
   push:
     branches: [main]
     paths:
