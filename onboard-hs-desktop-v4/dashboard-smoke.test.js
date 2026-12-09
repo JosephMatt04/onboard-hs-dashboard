@@ -1322,3 +1322,22 @@ test('Contractor Gateway separates company checks, site-specific controls, autho
  }
  assert.ok(form.includes('does not authorise entry or work'));
 });
+
+test('Contractor Gateway displays a dedicated hub with grounded status filters and service routes',()=>{
+ assert.ok(inline.includes('function contractorGatewayHub()'));
+ const begin=inline.indexOf('function contractorGatewayHub()');
+ const end=inline.indexOf('function registerHTML(k)',begin);
+ assert.ok(begin>=0&&end>begin);
+ const body=inline.slice(begin,end);
+ for(const label of ['Site Contractor Gateway','Contractor services','Contractor readiness','Digital inductions','Permits to work','Safety briefings','Site inspections','Add contractor']){
+  assert.ok(body.includes(label),'Missing contractor hub item: '+label);
+ }
+ for(const name of ['inductions','permits','risk','briefings','incidents','audits']){
+  assert.ok(body.includes("module('"+name+"'"),'Missing service route: '+name);
+ }
+ assert.ok(inline.includes("if(action==='contractor-filter')"));
+ assert.ok(inline.includes("if(action==='contractor-module')"));
+ assert.ok(body.includes('Local desktop records only.'));
+ assert.ok(html.includes('.contractor-metrics{display:grid;'));
+ assert.ok(!body.includes('secure invite link ready'));
+});
