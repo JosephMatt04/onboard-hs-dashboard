@@ -1305,3 +1305,20 @@ test('Add PPE form displays essential fields and hides unused legacy inputs with
  assert.match(html,/if\(k==='ppeStock'&&!record\)\{r\.colour='';r\.status=/);
  assert.match(html,/r\.barcode=nextPpeBarcode\(r\)/);
 });
+
+test('Contractor Gateway separates company checks, site-specific controls, authorisation and handback',()=>{
+ const section=html.slice(html.indexOf('"contractors":{"name":"Contractor Gateway"'));
+ assert.ok(section.includes('Awaiting Site Authorisation'));
+ assert.ok(section.includes('Suspended'));
+ for(const field of ['leadName','insurance','employerInsurance','rams','competence','inducted','permitRef','isolation','workAtHeight','hotWork','traffic','services','supervision','authorisedBy','signOut']){
+  assert.ok(html.includes('["'+field+'",'), 'Missing contractor control '+field);
+ }
+ const formStart=inline.indexOf("k==='contractors'?(()=>{");
+ const formEnd=inline.indexOf("k==='ppeStock'?(()=>{",formStart);
+ assert.ok(formStart>0&&formEnd>formStart);
+ const form=inline.slice(formStart,formEnd);
+ for(const label of ['Contractor and planned work','Documents and competence','Site induction and risk controls','Permit and work authorisation','Completion and handback']){
+  assert.ok(form.includes(label), 'Missing contractor stage '+label);
+ }
+ assert.ok(form.includes('does not authorise entry or work'));
+});
