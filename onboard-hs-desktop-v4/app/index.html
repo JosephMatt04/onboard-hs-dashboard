@@ -6301,7 +6301,7 @@ async function importContractorPortalSubmissions(){
 }
 function contractorInviteLink(value){
  const raw=String(value||'').trim();
- if(!raw)return '';
+ if(!raw)throw Error('Enter a secure invitation link from the hosted Contractor Portal.');
  let u;try{u=new URL(raw)}catch(e){throw Error('Enter the complete secure HTTPS invitation link.')}
  if(u.protocol!=='https:'||u.username||u.password||u.hash||u.search||!/^\/invite\/[a-f0-9]{64}$/.test(u.pathname)||u.hostname==='localhost'||u.hostname.endsWith('.local'))
   throw Error('Use an approved HTTPS Contractor Portal invitation ending /invite/ followed by its 64-character secure token.');
@@ -6349,9 +6349,7 @@ function openContractorQr(id){
   if(!shownUrl)return;
   const paper=preview.querySelector('.contractor-qr-paper');if(!paper)return;
   const page='<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contractor invitation QR</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:35px;color:#111}svg{margin:22px auto;width:320px;height:320px;max-width:100%}small{display:block;margin:10px}p{font-size:24px;font-weight:bold}</style></head><body>'+paper.innerHTML+'</body></html>';
-  const popup=window.open('','_blank','width=600,height=740');
-  if(!popup){alert('Allow pop-ups to print the invitation QR.');return}
-  popup.document.open();popup.document.write(page);popup.document.close();popup.focus();popup.print();
+  openPpePrintPreview(page,'Contractor document upload QR');
  };
  document.getElementById('contractor-qr-close').onclick=closeModal;
  root.querySelector('.modal-backdrop').onclick=e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()};
