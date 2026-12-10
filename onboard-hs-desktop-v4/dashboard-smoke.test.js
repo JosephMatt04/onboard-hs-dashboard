@@ -1337,7 +1337,7 @@ test('Contractor Gateway displays a dedicated hub with grounded status filters a
  }
  assert.ok(inline.includes("if(action==='contractor-filter')"));
  assert.ok(inline.includes("if(action==='contractor-module')"));
- assert.ok(body.includes('Local desktop records only.'));
+ assert.ok(body.includes('Local desktop records stay private.'));
  assert.ok(html.includes('.contractor-metrics{display:grid;'));
  assert.ok(!body.includes('secure invite link ready'));
 });

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Onboard Corrugated — Contractor Pre-arrival</title>
+<style>
+:root{font-family:Segoe UI,Arial,sans-serif;background:#111b15;color:#eaf5e8}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:780px;margin:auto;padding:26px 18px 70px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:30px}.brand{display:grid;place-items:center;background:#a4d25e;color:#102017;font-weight:900;width:55px;height:55px;border-radius:12px}
+h1{font-size:29px;margin:0 0 8px}.muted{color:#c0d0c3;line-height:1.5}.card{background:#1e3024;border:1px solid #436148;padding:23px;border-radius:14px;margin:17px 0}
+label{display:grid;gap:7px;font-size:13px;font-weight:700;margin:14px 0}input,textarea{width:100%;background:#111f17;border:1px solid #5a765f;color:#fff;border-radius:7px;padding:11px;font:inherit}
+textarea{min-height:96px}button{background:#a4d25e;color:#102017;border:0;border-radius:8px;padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer}
+button:disabled{opacity:.6}.notice{background:#3f3524;border:1px solid #907347;border-radius:9px;padding:13px;color:#ffdfa7;line-height:1.5}
+#response{margin:16px 0;font-weight:700}
+</style></head><body><div class="wrap"><header><div class="brand">OC</div><div><strong>ONBOARD CORRUGATED</strong><div class="muted">Secure contractor pre-arrival submission</div></div></header>
+<h1>Contractor Gateway</h1><p class="muted">Submit your contact information, RAMS and supporting documents before attending site. Your Onboard contact will review the submission.</p>
+<div class="notice">Submitting documents does not authorise site entry or work. Follow the Onboard site induction, permit-to-work and supervisor approval procedures.</div>
+<section class="card" id="invitation"><h2>Checking invitation…</h2></section>
+<form id="submission" class="card" hidden>
+<label>Lead contractor / contact name *<input name="contactName" maxlength="140" required autocomplete="name"></label>
+<label>Contact email *<input name="email" type="email" maxlength="180" required autocomplete="email"></label>
+<label>Contact telephone<input name="phone" maxlength="70" autocomplete="tel"></label>
+<label>Proposed work dates<input name="proposedDates" maxlength="160" placeholder="e.g. Monday to Wednesday"></label>
+<label>RAMS reference / revision<input name="ramsReference" maxlength="250"></label>
+<label>Competence, licences and qualifications<textarea name="competence" maxlength="2500"></textarea></label>
+<label>Additional work details / access requirements<textarea name="notes" maxlength="2500"></textarea></label>
+<label>Attach RAMS, insurance or certification (PDF, JPG, PNG; maximum 8 MB combined)<input id="documents" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<button type="submit" id="submit">Submit to Onboard</button>
+</form><p id="response" role="status"></p>
+</div><script>
+'use strict';
+const invitation=document.getElementById('invitation'),form=document.getElementById('submission'),response=document.getElementById('response');
+const token=location.pathname.match(/^\/invite\/([a-f0-9]{64})$/)?.[1];
+const api='/api/invite/'+token;
+async function checkedFetch(url,options){const res=await fetch(url,options);const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data}
+(async()=>{try{
+ if(!token)throw Error('Invalid invitation link');
+ const details=await checkedFetch(api);
+ invitation.replaceChildren();
+ const heading=document.createElement('h2');heading.textContent=details.company;
+ const scope=document.createElement('p');scope.textContent='Planned work: '+details.work;
+ const deadline=document.createElement('p');deadline.textContent='Invitation expires: '+new Date(details.expiresAt).toLocaleString('en-GB');
+ invitation.append(heading,scope,deadline);form.hidden=false;
+}catch(e){invitation.textContent=e.message}})();
+const max=8*1024*1024;
+const readDocument=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Cannot read '+file.name));reader.onload=()=>resolve({name:file.name,data:reader.result});reader.readAsDataURL(file)});
+form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';const submit=document.getElementById('submit');submit.disabled=true;
+ try{
+  const files=Array.from(document.getElementById('documents').files);
+  if(files.length>8||files.reduce((sum,file)=>sum+file.size,0)>max)throw Error('Maximum eight documents, 8 MB combined');
+  for(const file of files){if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
+  const payload=Object.fromEntries(new FormData(form).entries());delete payload.documents;
+  payload.documents=await Promise.all(files.map(readDocument));
+  const result=await checkedFetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  response.textContent=result.message;form.hidden=true;
+ }catch(error){response.textContent=error.message;submit.disabled=false}
+};
+</script></body></html>
