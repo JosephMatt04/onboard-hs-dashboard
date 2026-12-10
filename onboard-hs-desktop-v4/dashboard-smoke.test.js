@@ -1360,3 +1360,19 @@ test('Permit to Work is accessed within Contractor Gateway without moving stored
  assert.ok(inline.includes("if(action==='permitpdf')return printPermitPDF(id)"),'Permit PDF stays available');
  assert.ok(inline.includes("if(action==='permitcheck')return openPermitChecks(id)"),'Permit safety checks stay available');
 });
+
+test('Contractor QR is available per record, uses actual invite URL, and imports uploads for review',()=>{
+ assert.ok(inline.includes('async function openContractorUploadQr(id)'));
+ assert.ok(inline.includes('contractorPortalStatus()'));
+ assert.ok(inline.includes('contractorPortalInvite(contractor.name,contractor.work'));
+ assert.ok(inline.includes("qrcode(0,'M')"));
+ assert.ok(inline.includes("qr.addData(destination.href,'Byte')"));
+ assert.ok(inline.includes("destination.protocol!=='https:'"));
+ assert.ok(inline.includes("if(!availability.configured)"));
+ assert.ok(inline.includes("data-action=\"contractor-qr\""));
+ assert.ok(inline.includes("if(action==='contractor-qr')"));
+ assert.ok(inline.includes("if(action==='contractor-fetch')"));
+ assert.ok(inline.includes("async function importContractorPortalPayload(payload)"));
+ assert.ok(inline.includes("status:'Awaiting Documents'"));
+ assert.ok(html.includes('contractor-qr-image svg'));
+});
