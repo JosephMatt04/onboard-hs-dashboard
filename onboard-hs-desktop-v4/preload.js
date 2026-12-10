@@ -24,5 +24,6 @@ contextBridge.exposeInMainWorld('onboardDesktop', Object.freeze({
   contractorPortalStatus: () => ipcRenderer.invoke('contractor-portal:status'),
   contractorPortalInvite: (company,work,days) => ipcRenderer.invoke('contractor-portal:invite',company,work,days),
   contractorPortalExport: () => ipcRenderer.invoke('contractor-portal:export'),
+  contractorPortalFetch: () => ipcRenderer.invoke('contractor-portal:fetch'),
   savePermitPDF: (html,reference) => ipcRenderer.invoke('permit:savepdf',html,reference)
 }));
