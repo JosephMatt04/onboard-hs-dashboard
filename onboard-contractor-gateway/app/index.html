@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onboard Contractor Gateway</title>
+<style>
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#e8eee9;background:#141919;--line:#324039;--green:#a1ce56;--muted:#a7b5ac;--panel:#222b27;--dark:#18211d}
+*{box-sizing:border-box}body{margin:0;display:flex;min-height:100vh}button,input,select,textarea{font:inherit}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+aside{width:260px;flex-shrink:0;padding:27px 16px;background:#101713;border-right:1px solid #304039;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;gap:12px;align-items:center;margin:0 8px}.brandmark{display:grid;place-items:center;font-size:25px;font-weight:900;color:#152216;background:var(--green);width:46px;height:46px;border-radius:11px}.brand strong{font-size:16px;display:block}.brand small{color:var(--muted);font-size:11px}
+nav{display:grid;gap:7px}nav button{background:transparent;color:#bdcec0;text-align:left;border:0;border-radius:10px;padding:13px;font-size:14px}
+nav button.active,nav button:hover{background:#29392b;color:#e5ffcc}nav button.active{border-left:3px solid var(--green)}
+.sidebar-note{margin-top:auto;font-size:12px;line-height:1.6;color:var(--muted);padding:12px;border:1px solid var(--line);border-radius:10px}
+main{flex:1;min-width:0;padding:28px 36px 60px;max-width:1550px}
+.header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:25px}.eyebrow{text-transform:uppercase;letter-spacing:2px;color:var(--green);font-size:11px;font-weight:800;margin:0 0 10px}
+h1{font-size:29px;margin:0 0 6px}h2{font-size:17px;margin:0 0 8px}p{line-height:1.55}.muted{color:var(--muted)}.sub{font-size:13px;color:var(--muted);margin:0}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.btn{background:#29382e;color:#eef7e9;border:1px solid #547149;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700}.btn.primary{background:var(--green);border-color:var(--green);color:#172112}.btn:hover{filter:brightness(1.1)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.metric{background:var(--panel);padding:20px;border:1px solid var(--line);border-radius:14px;text-align:left;color:inherit}
+.metric strong{display:block;color:var(--green);font-size:29px}.metric span{display:block;margin-top:7px;font-weight:700;font-size:13px}.metric small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.panel{border:1px solid var(--line);background:var(--panel);padding:22px;border-radius:14px;margin:18px 0}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}
+.tile{padding:18px;background:#1b251f;border:1px solid #3d5342;text-align:left;border-radius:11px;color:inherit;display:flex;flex-direction:column;gap:7px;min-height:118px}
+.tile:hover{border-color:var(--green)}.tile b{font-size:15px}.tile small{color:var(--muted)}.tile .symbol{font-size:22px}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:14px 0}
+.field{background:#17211b;color:#f1f6f2;border:1px solid #486049;padding:11px 12px;border-radius:8px;width:100%;min-width:0}
+.field:focus{outline:2px solid #9fcd70}.toolbar .field{max-width:330px}
+table{border-collapse:collapse;width:100%;font-size:13px}th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}th,td{padding:14px 9px;border-bottom:1px solid var(--line);vertical-align:top}td .btn{padding:6px 10px}.tablewrap{overflow:auto}
+.status{display:inline-block;padding:5px 9px;border-radius:50px;background:#344a34;color:#c1efa4;font-size:11px;font-weight:700}
+.status.warn{background:#5b4429;color:#ffe0aa}.status.bad{background:#502d2a;color:#ffb7ad}
+.empty{border:1px dashed #4c624d;border-radius:11px;padding:24px;text-align:center;color:var(--muted)}
+dialog{background:var(--panel);color:inherit;border:1px solid #5b785c;border-radius:16px;width:min(820px,94vw);max-height:90vh;overflow:auto;padding:26px}dialog::backdrop{background:#000b}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}.formfield{display:grid;gap:7px;font-size:12px;font-weight:700;color:#dfefdf}.formfield.full{grid-column:1/-1}textarea.field{min-height:100px;resize:vertical}
+details{border:1px solid var(--line);border-radius:10px;margin:11px 0;padding:13px}summary{font-weight:700;cursor:pointer}
+.notice{border:1px solid #705a37;background:#332c20;color:#f6d5a2;padding:12px;border-radius:9px;font-size:12px}
+.dialogactions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+#message{position:fixed;bottom:20px;right:20px;background:#2d5a39;color:white;padding:13px;border-radius:10px;display:none;max-width:380px}
+@media(max-width:1050px){aside{width:210px}main{padding:22px}.metrics{grid-template-columns:repeat(2,1fr)}.tiles{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:750px){body{display:block}aside{width:100%;padding:12px}nav{display:flex;overflow:auto}.brand,.sidebar-note{display:none}main{padding:15px}.metrics,.tiles,.formgrid{grid-template-columns:1fr}.header{display:block}.actions{margin-top:12px}}
+</style></head><body>
+<aside><div class="brand"><span class="brandmark">OC</span><div><strong>Onboard Corrugated</strong><small>CONTRACTOR GATEWAY</small></div></div>
+<nav id="nav"></nav><div class="sidebar-note">Separate desktop application.<br>Local data only. Contractor access is not shared online.<br><b>Never treat a record as a live permit.</b></div></aside>
+<main><div class="header"><div><p class="eyebrow">Contractor management workspace</p><h1 id="heading">Overview</h1><p id="subtitle" class="sub">Pre-arrival checks, induction, work control and site handback.</p></div><div class="actions"><button class="btn" id="export">Export backup</button><button class="btn" id="import">Import H&S backup</button></div></div><div id="content" aria-live="polite"></div></main>
+<dialog id="editor"><form id="entryform"><h2 id="editor-title">New record</h2><p class="muted" id="editor-description"></p><div id="form-body"></div><div class="dialogactions"><button type="button" class="btn" id="cancel">Cancel</button><button type="submit" class="btn primary" id="save">Save record</button></div></form></dialog><div id="message" role="status"></div>
+<script>
+'use strict';
+const config={
+ contractors:{title:'Contractors',name:'Contractor',description:'Companies, planned work and access requirements.',
+  columns:[['name','Contractor'],['work','Work scope'],['area','Location'],['startDate','Start'],['status','Status']],
+  groups:[
+   ['Contractor and visit',[['name','Contractor company',true],['person','Onboard host',true],['leadName','Contractor supervisor'],['leadPhone','Contact number'],['work','Exact task / equipment','textarea'],['area','Work area / machine',true],['startDate','Planned start','date'],['endDate','Planned finish','date'],['status','Status','status']]],
+   ['Company documentation',[['insurance','Public liability insurance / expiry'],['employerInsurance',"Employers' liability insurance / expiry"],['rams','RAMS revision / checked by'],['competence','Competence, training and certifications','textarea'],['documents','Supporting evidence / outstanding items','textarea'],['reviewedBy','Documents reviewed by'],['expiry','Approval review date','date']]],
+   ['Induction and site hazards',[['inducted','Induction record / date'],['traffic','FLT / HGV segregation','textarea'],['services','Electrical / LPG / compressed air','textarea'],['hotWork','Hot work fire precautions','textarea'],['workAtHeight','Work at height controls','textarea'],['emergency','Emergency arrangements','textarea'],['siteAccess','Approved work area and restrictions','textarea'],['supervision','Escort and supervision plan']]],
+   ['Work authorisation and handback',[['permitRef','Related permit reference'],['isolation','Lock-off / isolation arrangements','textarea'],['authorisedBy','Site authoriser / date'],['signOut','Completion and handback','textarea'],['notes','Other site notes','textarea']]]]},
+ permits:{title:'Permits to Work',name:'Permit',description:'Plan and manage controlled work. A digital register is not a live permit.',
+  columns:[['reference','Reference'],['title','Activity'],['permitType','Type'],['area','Area'],['status','Status']],
+  groups:[['Work and site',[['reference','Permit reference'],['title','Description of work',true],['permitType','Permit category','permitType'],['contractor','Contractor / worker'],['area','Exact location / machine',true],['startDate','Start date','date'],['startTime','Start time'],['endDate','End date','date'],['endTime','End time']]],
+  ['Authorisation and controls',[['person','Site authoriser'],['riskRef','RAMS reference'],['isolationRef','Isolation / lockout reference'],['controls','Task hazards and controls','textarea'],['emergency','Fire watch / rescue plan','textarea'],['handover','Plant handback / close-out','textarea'],['status','Status','permitStatus']]]]},
+ inductions:{title:'Inductions',name:'Induction',description:'Record individual contractor site inductions and evidence.',
+  columns:[['name','Person'],['company','Contractor'],['date','Induction date'],['person','Inducted by'],['status','Status']],
+  groups:[['Site induction',[['name','Person inducted',true],['company','Contractor company'],['date','Date','date'],['person','Inducted by'],['type','Induction type'],['inductionTopics','Site rules / traffic / fire / PPE','textarea'],['competence','Task restrictions / competency','textarea'],['status','Status','inductionStatus']]]]}
+};
+const options={status:['Awaiting Documents','Awaiting Induction','Awaiting Site Authorisation','Approved','On Site','Completed','Suspended','Expired'],permitStatus:['Draft','Awaiting Approval','Authorised','Closed','Cancelled'],inductionStatus:['Scheduled','Completed','Expired'],permitType:['General / non-routine work','Hot Work','Electrical / Mechanical Isolation','Work at Height','Confined Space Entry','Roof Access','Contractor Maintenance','Breaking Containment']};
+let db={contractors:[],permits:[],inductions:[]},tab='home',query='',editing=null;
+const el=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const makeId=()=>('cg_'+Date.now()+'_'+Math.random().toString(36).slice(2,10));
+function notice(text){const msg=el('message');msg.textContent=text;msg.style.display='block';setTimeout(()=>msg.style.display='none',4500)}
+function topNavigation(){el('nav').innerHTML=[['home','▦','Overview'],['contractors','♙','Contractors'],['permits','▣','Permits to Work'],['inductions','☑','Inductions']].map(([id,icon,label])=>'<button type="button" data-tab="'+id+'" class="'+(tab===id?'active':'')+'">'+icon+' &nbsp; '+label+'</button>').join('');el('nav').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;query='';render()})}
+function fieldValue(r,k){return esc(r[k]||'')}
+function statusHtml(value){const v=String(value||'Not started');return '<span class="status '+(/Expired|Suspended|Cancelled/.test(v)?'bad':/Awaiting|Draft|Scheduled/.test(v)?'warn':'')+'">'+esc(v)+'</span>'}
+function renderOverview(){
+ const pending=db.contractors.filter(r=>/^Awaiting/.test(r.status||'')).length;
+ const active=db.contractors.filter(r=>r.status==='On Site').length;
+ const open=db.permits.filter(r=>!['Closed','Cancelled'].includes(r.status)).length;
+ const metrics=[['contractors',db.contractors.length,'Registered contractors','Contractor organisations and visits'],['contractors',pending,'Outstanding approvals','Pre-arrival or site checks'],['contractors',active,'Recorded on site','Verify actual attendance separately'],['permits',open,'Permit records open','Verify live authorisation on site']];
+ const tiles=[['contractors','♙','Contractor register','Companies, RAMS, insurance and competence'],['permits','▣','Permits to Work','Hot work, isolation, height and maintenance'],['inductions','☑','Induction records','Individual attendance, training and rules']];
+ const next=db.contractors.filter(x=>!['Completed','Expired'].includes(x.status)).sort((a,b)=>(a.startDate||'9999').localeCompare(b.startDate||'9999')).slice(0,6);
+ return '<div class="metrics">'+metrics.map(([key,n,title,help])=>'<button class="metric" data-tab="'+key+'"><strong>'+n+'</strong><span>'+title+'</span><small>'+help+'</small></button>').join('')+'</div>'+
+ '<section class="panel"><h2>Contractor Gateway services</h2><p class="muted">A separate contractor management workspace for Onboard Corrugated.</p><div class="tiles">'+tiles.map(([key,icon,title,help])=>'<button type="button" class="tile" data-tab="'+key+'"><span class="symbol">'+icon+'</span><b>'+title+'</b><small>'+help+'</small></button>').join('')+'</div></section>'+
+ '<section class="panel"><h2>Contractor readiness</h2><p class="muted">Upcoming and outstanding contractor records</p>'+
+ (next.length?'<div class="tablewrap"><table><thead><tr><th>Contractor</th><th>Work</th><th>Planned date</th><th>Evidence recorded</th><th>Action</th></tr></thead><tbody>'+next.map(r=>{const keys=['rams','insurance','competence','inducted','authorisedBy'];const count=keys.filter(k=>!!r[k]).length;return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.work)+'</td><td>'+esc(r.startDate)+'</td><td>'+count+'/5 fields<br><small class="muted">Not proof of approval</small></td><td><button class="btn" data-edit="contractors" data-id="'+esc(r.id)+'">Review</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">No contractor records yet. Add a company or import a backup from your existing dashboard.</div>')+'</section><p class="notice">This programme is local to this PC and is not accessible by contractors remotely. Recorded checks, even an Approved status, do not give permission to start work without Onboard site authorisation.</p>';
+}
+function renderRegister(section){
+ const cfg=config[section];
+ const items=db[section].filter(r=>Object.values(r).some(v=>typeof v==='string'&&v.toLowerCase().includes(query.toLowerCase())));
+ return '<section class="panel"><div class="header"><div><h2>'+cfg.title+'</h2><p class="sub">'+cfg.description+'</p></div><button class="btn primary" data-add="'+section+'">+ Add '+cfg.name+'</button></div><div class="toolbar"><input id="search" class="field" type="search" placeholder="Search '+cfg.title.toLowerCase()+'…" value="'+esc(query)+'"><span class="muted">'+items.length+' of '+db[section].length+'</span></div>'+
+ (items.length?'<div class="tablewrap"><table><thead><tr>'+cfg.columns.map(x=>'<th>'+esc(x[1])+'</th>').join('')+'<th>Actions</th></tr></thead><tbody>'+items.map(r=>'<tr>'+cfg.columns.map(([key])=>'<td>'+(key==='status'?statusHtml(r[key]):esc(r[key]||'—'))+'</td>').join('')+'<td><button class="btn" data-edit="'+section+'" data-id="'+esc(r.id)+'">View / Edit</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No records to show.</div>')+'</section>';
+}
+function render(){
+ topNavigation();el('heading').textContent=tab==='home'?'Contractor Gateway':config[tab].title;
+ el('subtitle').textContent=tab==='home'?'A standalone workspace for contractor and permit management.':config[tab].description;
+ el('content').innerHTML=tab==='home'?renderOverview():renderRegister(tab);
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;query='';render()});
+ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openEditor(b.dataset.add));
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(b.dataset.edit,b.dataset.id));
+ const search=el('search');if(search)search.oninput=e=>{query=e.target.value;const start=search.selectionStart;render();el('search')?.focus();el('search')?.setSelectionRange(start,start)};
+}
+function formControl(key,label,kind,required,value){
+ let input;
+ if(kind==='textarea')input='<textarea class="field" name="'+key+'" rows="3">'+esc(value)+'</textarea>';
+ else if(options[kind])input='<select class="field" name="'+key+'">'+options[kind].map(x=>'<option value="'+esc(x)+'" '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
+ else input='<input class="field" name="'+key+'" type="'+(kind==='date'?'date':'text')+'" value="'+esc(value)+'" '+(required===true?'required':'')+'>';
+ return '<label class="formfield '+(kind==='textarea'?'full':'')+'"><span>'+esc(label)+'</span>'+input+'</label>';
+}
+function openEditor(section,id){
+ if(!config[section])return;
+ const old=id?db[section].find(r=>r.id===id):null;if(id&&!old)return;
+ editing={section,id};
+ el('editor-title').textContent=(old?'Edit ':'Add ')+config[section].name;
+ el('editor-description').textContent=section==='permits'?'A permit record is not a live work authorisation.':config[section].description;
+ el('form-body').innerHTML=config[section].groups.map(([heading,fields],i)=>'<details '+(i===0?'open':'')+'><summary>'+esc(heading)+'</summary><div class="formgrid">'+fields.map(([key,label,kind,alt])=>formControl(key,label,kind,kind===true,old?.[key]||'')).join('')+'</div></details>').join('')+(old?.attachments?.length?'<p class="notice">This record has '+old.attachments.length+' preserved attachment(s). They remain in imported and exported data, but cannot yet be opened in the separate application.</p>':'');
+ el('editor').showModal();
+}
+el('entryform').onsubmit=async e=>{
+ e.preventDefault();
+ const {section,id}=editing,old=id?db[section].find(x=>x.id===id):null;
+ const form=new FormData(e.currentTarget),newRecord={...(old||{}),id:old?.id||makeId()};
+ for(const [heading,fields] of config[section].groups)for(const [key]of fields)newRecord[key]=String(form.get(key)||'').trim();
+ const previous=db[section];db[section]=id?previous.map(x=>x.id===id?newRecord:x):[...previous,newRecord];
+ const result=await window.gateway.write(db);
+ if(!result.ok){db[section]=previous;alert(result.error);return}
+ el('editor').close();notice('Record saved');render();
+};
+el('cancel').onclick=()=>el('editor').close();
+el('export').onclick=async()=>{const r=await window.gateway.exportBackup();if(r?.ok)notice('Gateway backup exported');else if(!r?.cancelled)alert(r?.error||'Export failed')};
+el('import').onclick=async()=>{if(!confirm('Importing copies contractor, permit and induction records from an existing H&S backup. It will not modify the original dashboard. Continue?'))return;
+ const r=await window.gateway.importBackup();if(r?.ok){const updated=await window.gateway.read();if(updated.ok){db=updated.data;render()}notice('Imported '+r.counts.contractors+' contractors and '+r.counts.permits+' permits')}else if(!r?.cancelled)alert(r?.error||'Import failed');
+};
+(async()=>{try{if(!window.gateway)throw Error('Use the installed Contractor Gateway application');const r=await window.gateway.read();if(!r.ok)throw Error(r.error);db=r.data;render()}catch(e){el('content').innerHTML='<div class="notice">Unable to open local Gateway records: '+esc(e.message)+'</div>'}})();
+</script></body></html>
