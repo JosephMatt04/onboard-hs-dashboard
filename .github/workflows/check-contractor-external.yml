@@ -1,0 +1,33 @@
+name: Validate Contractor External Access
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'contractor-portal/**'
+      - 'onboard-hs-desktop-v4/app/index.html'
+      - '.github/workflows/check-contractor-external.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'contractor-portal/**'
+      - '.github/workflows/check-contractor-external.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  portal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check portal scripts
+        run: node --check contractor-portal/server.js && node --check contractor-portal/server.test.js
+      - name: Test public contractor submission isolation
+        run: node --test contractor-portal/server.test.js
+      - name: Check existing dashboard regression tests
+        working-directory: onboard-hs-desktop-v4
+        run: npm run test:dashboard
