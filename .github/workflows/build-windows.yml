@@ -3,6 +3,10 @@ name: Build Onboard H&S Windows App
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'onboard-hs-desktop-v4/**'
+      - '.github/workflows/build-windows.yml'
   push:
     branches: [main]
     paths:
@@ -44,6 +48,10 @@ jobs:
           python -m pip install --disable-pip-version-check pillow
           python scripts/make_icon.py
           python -c "from PIL import Image; p=Image.open('build/icon.ico'); assert p.format=='ICO' and p.size==(256,256)"
+
+      - name: Test contractor portal QR and secure desktop integration
+        working-directory: onboard-hs-desktop-v4
+        run: npm run test:portal
 
       - name: Test section PIN security
         working-directory: onboard-hs-desktop-v4

@@ -99,6 +99,8 @@ const githubUpdates=createGithubDirectUpdates({app,updateEngine:updates});
 const {createLiveUiUpdates}=require('./live-ui-updates');
 const bundledUi=path.join(__dirname,'app','index.html');
 const liveUiUpdates=createLiveUiUpdates({app,getWindow:()=>mainWindow,bundledUi});
+const {createContractorPortalClient}=require('./contractor-portal-client');
+const contractorPortal=createContractorPortalClient();
 const {createOfficePreview}=require('./office-preview');
 const previewSavedOfficeAttachment=createOfficePreview({readRecords,tempDirectory:()=>app.getPath('temp')});
 
@@ -211,6 +213,24 @@ app.whenReady().then(() => {
   });
   ipcMain.on('records:read', (event) => {event.returnValue = readRecords();});
   ipcMain.on('records:write', (event, data) => {event.returnValue = writeRecords(data);});
+  ipcMain.handle('contractor-portal:status',()=>contractorPortal.status());
+  ipcMain.handle('contractor-portal:invite',async(_event,company,work,days)=>{
+    try{return await contractorPortal.createInvite(company,work,days)}
+    catch(error){return {ok:false,error:String(error.message||error)}}
+  });
+  ipcMain.handle('contractor-portal:fetch',async()=>{
+    try{return {ok:true,data:await contractorPortal.exportSubmissions()}}
+    catch(error){return {ok:false,error:String(error.message||error)}}
+  });
+  ipcMain.handle('contractor-portal:export',async()=>{
+    try{
+      const data=await contractorPortal.exportSubmissions();
+      const selected=await dialog.showSaveDialog(mainWindow,{title:'Save contractor submissions for review',defaultPath:'Onboard-Contractor-Submissions.json',filters:[{name:'JSON data',extensions:['json']}]});
+      if(selected.canceled||!selected.filePath)return {cancelled:true};
+      fs.writeFileSync(selected.filePath,JSON.stringify(data,null,2),{mode:0o600});
+      return {ok:true,count:data.submissions.length};
+    }catch(error){return {ok:false,error:String(error.message||error)}}
+  });
   ipcMain.handle('records:location', () => path.dirname(dbFile()));
   app.on('web-contents-created', (_e, wc) => {wc.on('will-attach-webview',e=>e.preventDefault());});
   createWindow();

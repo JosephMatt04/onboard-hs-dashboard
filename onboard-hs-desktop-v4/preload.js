@@ -21,5 +21,9 @@ contextBridge.exposeInMainWorld('onboardDesktop', Object.freeze({
   backupNow: () => ipcRenderer.invoke('backup:now'),
   openAttachment: (section,id,index) => ipcRenderer.invoke('attachments:open',section,id,index),
   previewAttachmentPdf: (section,id,index) => ipcRenderer.invoke('attachments:preview-pdf',section,id,index),
+  contractorPortalStatus: () => ipcRenderer.invoke('contractor-portal:status'),
+  contractorPortalInvite: (company,work,days) => ipcRenderer.invoke('contractor-portal:invite',company,work,days),
+  contractorPortalExport: () => ipcRenderer.invoke('contractor-portal:export'),
+  contractorPortalFetch: () => ipcRenderer.invoke('contractor-portal:fetch'),
   savePermitPDF: (html,reference) => ipcRenderer.invoke('permit:savepdf',html,reference)
 }));
