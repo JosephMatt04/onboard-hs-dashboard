@@ -1,0 +1,48 @@
+name: Build Standalone Contractor Gateway
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'onboard-contractor-gateway/**'
+      - '.github/workflows/build-contractor-gateway.yml'
+  pull_request:
+    paths:
+      - 'onboard-contractor-gateway/**'
+      - '.github/workflows/build-contractor-gateway.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: onboard-contractor-gateway
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check gateway.test.js
+      - name: Test isolated Contractor Gateway
+        run: node --test gateway.test.js
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build separate Windows installer
+        run: npm run dist:win
+      - name: Save installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Onboard-Contractor-Gateway-Windows
+          path: onboard-contractor-gateway/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
