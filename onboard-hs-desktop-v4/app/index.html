@@ -6264,8 +6264,6 @@ function contractorPermitsView(){
 async function importContractorPortalPayload(payload){
   if(pinRestricted('contractors')){go('contractors');return}
   try{
- if(pinRestricted('contractors')){go('contractors');return}
-
    if(payload?.format!=='onboard-contractor-portal-v1'||!Array.isArray(payload.submissions))throw Error('This is not a recognised Contractor Gateway submission export.');
    if(payload.submissions.length>2000)throw Error('Too many submissions in this file.');
    const present=new Set((db.contractors||[]).map(r=>r.portalSubmissionId).filter(Boolean));
