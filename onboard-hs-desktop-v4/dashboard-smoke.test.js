@@ -1377,3 +1377,17 @@ test('Contractor QR upload buttons use existing contractor records and do not en
  assert.ok(!qr.includes("window.open("),'Printing must use in-app preview, not blocked popups');
  assert.ok(!qr.includes("api/admin/invites"),'Admin secret must not be used by the desktop page');
 });
+
+test('Contractor Gateway respects dark theme without white cards or unreadable text',()=>{
+ const contractorStyles=html.slice(html.indexOf('/* Work Wallet-inspired contractor operations hub'),html.indexOf('</style>',html.indexOf('/* Work Wallet-inspired contractor operations hub')));
+ const dark=contractorStyles.slice(contractorStyles.indexOf('/* Contractor Gateway — use Onboard'));
+ for(const selector of ['.contractor-hub-heading','.contractor-metric','.contractor-hub-section','.contractor-shortcut','.contractor-shortcut-icon','.contractor-visit small']){
+  assert.ok(dark.includes(selector),'Missing theme rule: '+selector);
+ }
+ assert.ok(dark.includes('html[data-theme="dark"] body .contractor-metric'));
+ assert.ok(dark.includes('background:#1b2b24!important'),'Missing charcoal backgrounds');
+ assert.ok(dark.includes('color:#e6f5eb!important'),'Missing legible text colour');
+ assert.ok(dark.includes('color:#b2cab9!important'),'Missing legible secondary text');
+ assert.ok(dark.includes('border-color:#a0cf69!important'),'Missing high-contrast interaction');
+ assert.ok(dark.includes('Keep the printable QR invitation paper white'),'QR paper should remain scannable');
+});
