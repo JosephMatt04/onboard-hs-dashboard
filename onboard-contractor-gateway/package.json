@@ -1,0 +1,16 @@
+{
+  "name":"onboard-contractor-gateway",
+  "version":"1.0.0",
+  "description":"Standalone Onboard Corrugated contractor and permit management",
+  "private":true,
+  "main":"main.js",
+  "scripts":{"start":"electron .","test":"node --test *.test.js","dist:win":"electron-builder --win nsis --x64 --publish never"},
+  "devDependencies":{"electron":"^38.0.0","electron-builder":"^26.0.0"},
+  "build":{"appId":"uk.onboardcorrugated.contractor.gateway","productName":"Onboard Contractor Gateway","asar":true,
+    "files":["main.js","preload.js","app/**/*","package.json"],
+    "directories":{"output":"dist"},
+    "win":{"target":["nsis"]},
+    "nsis":{"oneClick":false,"createDesktopShortcut":true,"createStartMenuShortcut":true,"allowToChangeInstallationDirectory":true},
+    "artifactName":"Onboard-Contractor-Gateway-Setup-${version}-${arch}.${ext}"
+  }
+}
