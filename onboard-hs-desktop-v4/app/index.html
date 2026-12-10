@@ -2742,6 +2742,52 @@ html[data-theme="dark"] body .ppe-secondary-tabs button.active{background:#344e3
 @media(max-width:1000px){.contractor-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.contractor-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:660px){.contractor-hub-heading{align-items:stretch;flex-direction:column}.contractor-metrics,.contractor-shortcuts{grid-template-columns:1fr}.contractor-visit{grid-template-columns:1fr}}
 
+
+/* Contractor Gateway — use Onboard's native charcoal/green theme.
+   Keep the printable QR invitation paper white for scan reliability. */
+.contractor-hub-heading{background:linear-gradient(125deg,#f0f7e8,#e8f3e7);color:#244735}
+.contractor-metric,.contractor-hub-section{background:#fff;color:#223126}
+.contractor-shortcut{background:#f8faf7;color:#223126}
+.contractor-metric small,.contractor-shortcut small,.contractor-visit small{color:#556a5c}
+.contractor-hub-heading .eyebrow{color:#416d25}
+html[data-theme="dark"] body .contractor-hub-heading{
+ background:linear-gradient(125deg,#213c2e,#182b24)!important;
+ border-color:#3c5a47!important;color:#e8f5eb!important;
+}
+html[data-theme="dark"] body .contractor-hub-heading h2,
+html[data-theme="dark"] body .contractor-hub-heading p,
+html[data-theme="dark"] body .contractor-hub-section h3,
+html[data-theme="dark"] body .contractor-shortcut strong,
+html[data-theme="dark"] body .contractor-metric span,
+html[data-theme="dark"] body .contractor-visit strong{color:#e6f5eb!important}
+html[data-theme="dark"] body .contractor-hub-heading .eyebrow,
+html[data-theme="dark"] body .contractor-metric strong{color:#b5df70!important}
+html[data-theme="dark"] body .contractor-metric,
+html[data-theme="dark"] body .contractor-hub-section{
+ background:#1b2b24!important;
+ border-color:#375346!important;color:#e1f0e6!important;
+ box-shadow:none!important;
+}
+html[data-theme="dark"] body .contractor-shortcut{
+ background:#203329!important;
+ border:1px solid #425d4b!important;
+ color:#e4f0e7!important;
+}
+html[data-theme="dark"] body .contractor-metric small,
+html[data-theme="dark"] body .contractor-shortcut small,
+html[data-theme="dark"] body .contractor-visit small,
+html[data-theme="dark"] body .contractor-hub-section .muted,
+html[data-theme="dark"] body .contractor-local-note{color:#b2cab9!important}
+html[data-theme="dark"] body .contractor-shortcut-icon{
+ background:#304b36!important;color:#d3f19b!important;
+}
+html[data-theme="dark"] body .contractor-metric:hover,
+html[data-theme="dark"] body .contractor-shortcut:hover{
+ background:#294432!important;
+ border-color:#a0cf69!important;box-shadow:0 0 0 1px #9bcf63!important;
+}
+html[data-theme="dark"] body .contractor-visit{border-bottom-color:#3e5647!important}
+
 .contractor-qr-modal{max-width:760px}.contractor-qr-modal .form-field{margin-top:16px}
 .contractor-qr-paper{background:white;color:#151d15;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;padding:18px;border:1px solid #d6e4d2;border-radius:12px;max-width:360px;margin:16px auto;text-align:center}
 .contractor-qr-paper strong{font-size:12px}.contractor-qr-paper p{font-weight:750;margin:6px 0}.contractor-qr-paper small{color:#384b39;font-size:11px}
