@@ -3,6 +3,10 @@ name: Build Onboard H&S Windows App
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'onboard-hs-desktop-v4/**'
+      - '.github/workflows/build-windows.yml'
   push:
     branches: [main]
     paths:
