@@ -1366,7 +1366,7 @@ test('Contractor QR upload buttons use existing contractor records and do not en
  const end=inline.indexOf('function contractorGatewayHub()',begin);
  assert.ok(begin>0&&end>begin,'Contractor QR functions should be present');
  const qr=inline.slice(begin,end);
- for(const part of ["const qr=qrcode(0,'M')","qr.addData(value,'Byte')","qr.createSvgTag(","function openContractorQr(id)","record.portalInviteUrl=url","if(!save())","openPpePrintPreview(page","Copy link","Save link and show QR","approved Onboard Contractor Portal"]){
+ for(const part of ["const qr=qrcode(0,'M')","qr.addData(value,'Byte')","qr.createSvgTag(","function openContractorQr(id)","record.portalInviteUrl=url","if(!save())","openPpePrintPreview(page","Copy link","Save link and show QR","hosted Onboard Contractor Portal"]){
   assert.ok(qr.includes(part),'Missing functional QR component: '+part);
  }
  assert.ok(qr.includes("u.protocol!=='https:'"),'QR must reject unencrypted links');
