@@ -218,6 +218,10 @@ app.whenReady().then(() => {
     try{return await contractorPortal.createInvite(company,work,days)}
     catch(error){return {ok:false,error:String(error.message||error)}}
   });
+  ipcMain.handle('contractor-portal:fetch',async()=>{
+    try{return {ok:true,data:await contractorPortal.exportSubmissions()}}
+    catch(error){return {ok:false,error:String(error.message||error)}}
+  });
   ipcMain.handle('contractor-portal:export',async()=>{
     try{
       const data=await contractorPortal.exportSubmissions();
