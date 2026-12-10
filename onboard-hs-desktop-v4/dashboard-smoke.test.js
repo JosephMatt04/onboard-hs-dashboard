@@ -1360,3 +1360,20 @@ test('Permit to Work is accessed within Contractor Gateway without moving stored
  assert.ok(inline.includes("if(action==='permitpdf')return printPermitPDF(id)"),'Permit PDF stays available');
  assert.ok(inline.includes("if(action==='permitcheck')return openPermitChecks(id)"),'Permit safety checks stay available');
 });
+
+test('Contractor QR upload buttons use existing contractor records and do not enable a fake portal',()=>{
+ const begin=inline.indexOf('function contractorInviteLink(value)');
+ const end=inline.indexOf('function contractorGatewayHub()',begin);
+ assert.ok(begin>0&&end>begin,'Contractor QR functions should be present');
+ const qr=inline.slice(begin,end);
+ for(const part of ["const qr=qrcode(0,'M')","qr.addData(value,'Byte')","qr.createSvgTag(","function openContractorQr(id)","record.portalInviteUrl=url","if(!save())","openPpePrintPreview(page","Copy link","Save link and show QR","hosted Onboard Contractor Portal"]){
+  assert.ok(qr.includes(part),'Missing functional QR component: '+part);
+ }
+ assert.ok(qr.includes("u.protocol!=='https:'"),'QR must reject unencrypted links');
+ assert.ok(qr.includes("/^\\/invite\\/[a-f0-9]{64}$/"),'QR must only use single-use portal invite links');
+ assert.ok(qr.includes("if(pinRestricted('contractors'))"),'Contractor PIN must protect QR links');
+ assert.ok(inline.includes("if(action==='contractor-qr')return openContractorQr(id)"),'QR button should dispatch');
+ assert.ok(inline.includes("data-action=\"contractor-qr\""),'QR action should appear in contractor list');
+ assert.ok(!qr.includes("window.open("),'Printing must use in-app preview, not blocked popups');
+ assert.ok(!qr.includes("api/admin/invites"),'Admin secret must not be used by the desktop page');
+});
