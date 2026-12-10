@@ -49,6 +49,14 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
    const url=new URL(req.url,'http://localhost');
    const method=req.method;
    if(url.pathname==='/health'&&method==='GET')return send(res,200,{ok:true});
+   if(method==='GET'&&/^\/invite\/[a-f0-9]{64}$/.test(url.pathname)){
+    const token=url.pathname.split('/')[2];
+    if(!findInvite(token))return send(res,404,{error:'Invitation expired or invalid'});
+    const page=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+     'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+    return res.end(page);
+   }
    // Admin functions are never exposed by public invite tokens.
    if(url.pathname.startsWith('/api/admin/')){
     if(!authorized(req))return send(res,401,{error:'Admin authorisation required'});
