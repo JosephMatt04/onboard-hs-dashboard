@@ -28,6 +28,9 @@ jobs:
         run: node --check contractor-portal/server.js && node --check contractor-portal/server.test.js
       - name: Test public contractor submission isolation
         run: node --test contractor-portal/server.test.js
+      - name: Test secure contractor QR client
+        working-directory: onboard-hs-desktop-v4
+        run: node --test contractor-portal-client.test.js
       - name: Check existing dashboard regression tests
         working-directory: onboard-hs-desktop-v4
         run: npm run test:dashboard
