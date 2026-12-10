@@ -22,7 +22,7 @@ test('Contractor and permit modules work independently from dashboard',()=>{
 });
 test('Data never mutates the existing H&S Dashboard files',()=>{
  assert.ok(main.includes("gateway-records.json"));
- assert.ok(!main.includes("records.json'"));
+ assert.ok(!main.includes("path.join(app.getPath('userData'),'records.json')"));
  assert.ok(main.includes('importPayload('));
  assert.ok(main.includes('gateway:export'));
  assert.ok(main.includes('gateway:import'));
