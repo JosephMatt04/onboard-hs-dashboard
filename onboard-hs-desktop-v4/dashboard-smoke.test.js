@@ -1341,3 +1341,22 @@ test('Contractor Gateway displays a dedicated hub with grounded status filters a
  assert.ok(html.includes('.contractor-metrics{display:grid;'));
  assert.ok(!body.includes('secure invite link ready'));
 });
+
+test('Permit to Work is accessed within Contractor Gateway without moving stored permits',()=>{
+ const start=inline.indexOf('function render(){');
+ const end=inline.indexOf('function ',start+20);
+ const renderSource=inline.slice(start,end);
+ assert.ok(renderSource.includes("'verbalWarnings','permits'].includes(m.id)"),'Permits must be hidden from sidebar');
+ assert.ok(renderSource.includes("section==='permits'&&k==='contractors'"),'Contractors sidebar remains highlighted for permits');
+ assert.ok(renderSource.includes("section==='permits'?contractorPermitsView():registerHTML(section)"),'Permit display uses contractor subview');
+ const viewStart=inline.indexOf('function contractorPermitsView()');
+ const viewEnd=inline.indexOf('function contractorGatewayHub()',viewStart);
+ assert.ok(viewStart>0&&viewEnd>viewStart,'Contractor permit view exists');
+ const view=inline.slice(viewStart,viewEnd);
+ assert.ok(view.includes("registerHTML('permits')"),'Existing permit register is reused');
+ assert.ok(view.includes('contractor-back'),'There is a way back to contractor hub');
+ assert.ok(inline.includes("if(action==='contractor-back')return go('contractors')"));
+ assert.ok(inline.includes("module('permits','Permits to work'"),'Gateway links to permits');
+ assert.ok(inline.includes("if(action==='permitpdf')return printPermitPDF(id)"),'Permit PDF stays available');
+ assert.ok(inline.includes("if(action==='permitcheck')return openPermitChecks(id)"),'Permit safety checks stay available');
+});
