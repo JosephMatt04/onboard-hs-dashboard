@@ -54,6 +54,18 @@ To obtain completed submissions, authorised administrators use `GET /api/admin/s
 
 These CLI commands intentionally prevent the administrator key being stored in browser code or contractor-generated links. The portal's protected API must remain reachable only through an authenticated administrator channel; a public reverse proxy should block `/api/admin/*`.
 
+## Railway hosted administrator workflow
+
+The Railway service deploys from `/contractor-portal`, starts `node server.js`, uses a single replica with persistent volume mounted at `/data`, and stores records at `CONTRACTOR_PORTAL_DATA=/data/contractor-portal-data.json`.
+
+The landing page `/` explains that contractors require invitations. `/admin` is a restricted Onboard administrator page for creating invitations and exporting submissions. **The administrator interface is not a login system for contractors:** it requires the long private `CONTRACTOR_PORTAL_ADMIN_KEY` configured in Railway Variables. It is not stored in the browser and must be handled as a privileged credential.
+
+Steps: open the Railway HTTPS domain followed by `/admin`; copy the restricted portal administrator key from Railway Variables into the key box; press **Check administrator access**. Enter company, work scope and expiry, then **Generate contractor invitation**. Copy the resulting invitation URL into the contractor record's **QR Upload** box in your desktop H&S Dashboard. Contractors can open that unique link on their own device and submit once.
+
+To collect their submissions, open `/admin` again with your key and press **Download submissions for review**. The resulting confidential JSON file should be transferred using an approved company process and imported inside Contractor Gateway → **Import contractor submissions**. All imported records remain **Awaiting Documents** until manually reviewed. No original dashboard data is made public.
+
+**Security limitations:** Do not place real contractor personal information or supporting files in this prototype before site IT/security approval, retention policy, malware scanning of uploaded files, and abuse/rate limiting. URL tokens may be sensitive, so do not post them publicly. A successful Railway deploy and HTTPS certificate are not equivalent to production security approval.
+
 ## Developer / deployment limitations
 
 The current implementation uses a **single Node.js process** and a local JSON file, not a multi-instance cloud database. Only deploy on a **single-instance service with persistent encrypted storage**. Ephemeral/serverless hosts could lose contractor documents. It needs IT review for access control, vulnerability scanning and malware scanning of uploaded files, DPA/GDPR retention and deletion, encrypted backups, recovery, HTTPS and abuse/rate limiting before live use. Do not upload actual contractor data while testing.
