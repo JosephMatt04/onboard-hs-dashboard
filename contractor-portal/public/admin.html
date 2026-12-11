@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en-GB">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Onboard Contractor Portal | Administration</title>
+<style>
+:root{font:15px/1.55 "Segoe UI",Arial,sans-serif;color:#e6f4e8;background:#101b15}*{box-sizing:border-box}body{margin:0}
+.wrap{max-width:1100px;margin:auto;padding:26px 20px 70px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:26px}.logo{display:grid;place-items:center;width:52px;height:52px;background:#b6e55d;border-radius:12px;color:#192919;font-weight:900}
+h1{font-size:28px;margin:3px 0 0}h2{font-size:19px;margin:0}.eyebrow{letter-spacing:1.7px;text-transform:uppercase;color:#b8e77a;font-size:11px;font-weight:800;margin:0}
+p{color:#aec9b6;margin:9px 0}section{background:#1c2d23;border:1px solid #3c5945;border-radius:14px;padding:22px;margin:18px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.full{grid-column:1/-1}
+label{display:grid;gap:6px;font-weight:600;font-size:13px;margin:12px 0}
+input,textarea,select{font:inherit;width:100%;padding:12px;background:#122119;border:1px solid #4c6b53;border-radius:8px;color:#f1faf3}
+textarea{min-height:95px}button{font:inherit;border:1px solid #526d57;border-radius:8px;padding:11px 17px;cursor:pointer;background:#263c2c;color:#edf7e9;font-weight:700}button.primary{background:#bbe869;border-color:#bbe869;color:#1c2817}button:disabled{opacity:.55}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.notice{background:#352f22;border:1px solid #73623f;color:#f6daa2;padding:13px;border-radius:10px;margin-bottom:20px}
+.output{margin-top:15px;padding:15px;border:1px solid #5a8348;border-radius:10px;background:#142319;overflow-wrap:anywhere}
+.small{font-size:12px;color:#aec6b1}.chip{display:inline-block;padding:3px 9px;border-radius:99px;background:#31503b;font-size:12px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}th,td{padding:12px 9px;border-bottom:1px solid #3c5545}td{max-width:300px;overflow-wrap:anywhere}
+#status{min-height:25px;font-weight:700;color:#c5e987}.scroller{overflow-x:auto}
+@media(max-width:700px){.grid{grid-template-columns:1fr}section{padding:16px}}
+</style></head><body><div class="wrap">
+<header><div class="logo">OC</div><div><p class="eyebrow">Onboard Corrugated</p><h1>Contractor Portal Administration</h1></div></header>
+<div class="notice">Internal authorised use only. This page does not open your H&amp;S Dashboard to contractors. Use an approved HTTPS deployment, restrict access to this administration page, and never share the administrator key.</div>
+<section><h2>Authorise this session</h2><p>Enter the portal administrator key provided by IT. It is held in this page's memory only and is not saved to your browser.</p>
+<label>Administrator key<input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="Enter your private administrator key"></label>
+<div class="toolbar"><button type="button" id="connect" class="primary">Unlock portal controls</button><button type="button" id="disconnect">Lock</button></div>
+</section>
+<div id="controls" hidden>
+<section><h2>Invite a contractor</h2><p>One invitation is valid for one submission. You can copy the link and paste it into the existing H&amp;S Dashboard Contractor Gateway QR screen.</p>
+<form id="invite-form">
+<div class="grid">
+<label>Contractor company *<input name="company" required maxlength="140" placeholder="e.g. ABC Maintenance"></label>
+<label>Link expires after<select name="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+<label class="full">Planned work / equipment *<textarea name="work" required maxlength="500" placeholder="e.g. Maintenance to BHS corrugator drive system"></textarea></label>
+</div>
+<div class="toolbar"><button type="submit" class="primary" id="invite-create">Create one-time upload link</button></div>
+</form>
+<div id="invite-result" hidden class="output"><strong>Contractor invitation — copy now</strong>
+<p class="small">This secure link will not be shown again. Treat it as a password and send it only to the intended contractor.</p>
+<label>Secure contractor upload URL<input id="invite-url" readonly></label>
+<div class="toolbar"><button type="button" id="copy-url">Copy contractor link</button></div>
+</div>
+</section>
+<section><h2>Submitted documents</h2><p>Download new submissions for review in <strong>H&amp;S Dashboard → Contractor Gateway → Import contractor submissions</strong>.</p>
+<div class="toolbar"><button type="button" id="download">Download submission export (.json)</button><button type="button" id="refresh">Refresh invitation statuses</button></div>
+<p id="submission-summary" class="small"></p>
+</section>
+<section><h2>Invitations</h2><div class="scroller"><table><thead><tr><th>Company</th><th>Work</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead><tbody id="invites"></tbody></table></div></section>
+</div><p id="status" role="status"></p></div>
+<script>
+'use strict';
+let adminKey='';
+const byId=id=>document.getElementById(id);
+const notify=(msg,error=false)=>{byId('status').textContent=msg;byId('status').style.color=error?'#ffab9c':'#c5e987'};
+const esc=String;
+async function request(path,method='GET',body){
+ if(!adminKey)throw Error('Unlock the administrator controls first');
+ const response=await fetch('/api/admin/'+path,{method,headers:{Authorization:'Bearer '+adminKey,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const json=await response.json();
+ if(!response.ok)throw Error(json.error||'Request failed');
+ return json;
+}
+function lock(){adminKey='';byId('key').value='';byId('controls').hidden=true;byId('invite-result').hidden=true;byId('invite-url').value='';byId('invites').replaceChildren();notify('Portal controls locked.')}
+byId('disconnect').onclick=lock;
+byId('connect').onclick=async()=>{adminKey=byId('key').value.trim();byId('key').value='';if(!adminKey){notify('Enter your administrator key.',true);return}
+ try{await refresh();byId('controls').hidden=false;notify('Administration unlocked for this page only.')}catch(e){lock();notify(e.message,true)}};
+async function refresh(){
+ const data=await request('invites');const tbody=byId('invites');tbody.replaceChildren();
+ for(const entry of data.invites){
+  const tr=document.createElement('tr');
+  const status=entry.revokedAt?'Revoked':entry.usedAt?'Submitted':Date.now()>=entry.expiresAt?'Expired':'Awaiting upload';
+  for(const value of [entry.company,entry.work,new Date(entry.expiresAt).toLocaleString('en-GB'),status]){
+   const td=document.createElement('td');td.textContent=String(value||'');tr.append(td);
+  }
+  const action=document.createElement('td');
+  if(status==='Awaiting upload'){
+   const b=document.createElement('button');b.type='button';b.textContent='Revoke';b.onclick=async()=>{if(!confirm('Invalidate the invitation for '+entry.company+'?'))return;try{await request('revoke','POST',{id:entry.id});await refresh();notify('Invitation revoked.')}catch(e){notify(e.message,true)}};action.append(b);
+  }
+  tr.append(action);tbody.append(tr);
+ }
+ byId('submission-summary').textContent=data.invites.length+' invitation(s) created.';
+}
+byId('refresh').onclick=()=>refresh().catch(e=>notify(e.message,true));
+byId('invite-form').onsubmit=async e=>{
+ e.preventDefault();byId('invite-create').disabled=true;byId('invite-result').hidden=true;
+ try{
+  const form=new FormData(e.currentTarget);const company=String(form.get('company')||'').trim(),work=String(form.get('work')||'').trim();
+  if(!company||!work)throw Error('Company and work scope are required.');
+  const data=await request('invites','POST',{company,work,days:Number(form.get('days'))});
+  byId('invite-url').value=location.origin+'/invite/'+data.token;
+  byId('invite-result').hidden=false;
+  await refresh();notify('One-time invitation created. Copy the link before leaving this page.');
+ }catch(e){notify(e.message,true)}finally{byId('invite-create').disabled=false}
+};
+byId('copy-url').onclick=async()=>{
+ try{await navigator.clipboard.writeText(byId('invite-url').value);notify('Contractor link copied.')}catch(e){byId('invite-url').focus();byId('invite-url').select();notify('Select and copy the highlighted link.')}
+};
+byId('download').onclick=async()=>{
+ try{
+  const data=await request('submissions');const text=JSON.stringify(data,null,2);
+  const blob=new Blob([text],{type:'application/json'});const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=url;link.download='Onboard-Contractor-Submissions-'+new Date().toISOString().slice(0,10)+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+  byId('submission-summary').textContent=data.submissions.length+' submission(s) exported for review.';
+  notify('Submission export downloaded. Store securely and import into the H&S Dashboard.');
+ }catch(e){notify(e.message,true)}
+};
+window.addEventListener('pagehide',()=>{adminKey=''});
+</script></body></html>
