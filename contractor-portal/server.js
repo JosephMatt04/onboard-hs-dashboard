@@ -175,12 +175,12 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
      actionRequired:submissions.filter(x=>x.status==='Information Requested').length,
      rejected:submissions.filter(x=>x.status==='Rejected').length});
    }
-   const recordRoute=/^\\/api\\/admin\\/submission\\/([0-9a-f-]{36})$/.exec(url.pathname);
+   const recordRoute=/^\/api\/admin\/submission\/([0-9a-f-]{36})$/.exec(url.pathname);
    if(recordRoute&&method==='GET'){
     const record=db.submissions.find(x=>x.id===recordRoute[1]);
     return record?send(res,200,{submission:record}):send(res,404,{error:'Submission not found'});
    }
-   const reviewRoute=/^\\/api\\/admin\\/review\\/([0-9a-f-]{36})$/.exec(url.pathname);
+   const reviewRoute=/^\/api\/admin\/review\/([0-9a-f-]{36})$/.exec(url.pathname);
    if(reviewRoute&&method==='POST'){
     const item=db.submissions.find(x=>x.id===reviewRoute[1]);
     if(!item)return send(res,404,{error:'Submission not found'});
