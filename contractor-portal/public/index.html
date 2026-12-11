@@ -119,6 +119,7 @@ form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';c
 
 
 const wizardSections=Array.from(form.querySelectorAll('.form-section'));
+form.noValidate=true; // Step-aware validation below handles required fields hidden on earlier pages.
 const wizardControls=document.getElementById('wizard-controls');
 const wizardBack=document.getElementById('wizard-back');
 const wizardNext=document.getElementById('wizard-next');
