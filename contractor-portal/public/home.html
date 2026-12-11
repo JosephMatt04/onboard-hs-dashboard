@@ -31,6 +31,7 @@ input{width:100%;border:1.5px solid #ccdfcb;background:#fdfefd;color:#1d372a;pad
 input::placeholder{color:#8ca18e}
 button{background:#8fc749;color:#1a3523;font-weight:850;border:none;border-radius:10px;cursor:pointer;padding:14px 19px;min-height:49px;margin-top:10px}
 button:hover{background:#afe071}
+.register-button{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-decoration:none;background:#8fc749;color:#1a3523;font-size:14px;font-weight:850;border-radius:10px;padding:16px 20px;line-height:1.4;text-align:center;margin-top:16px}.register-button:hover{background:#afe071}.register-button:focus-visible{outline:3px solid #89c548;outline-offset:3px}
 #message{font-size:13px;font-weight:700;color:#a4422f;min-height:12px}
 .admin-note{border-top:1px solid #e4ede2;margin-top:21px;padding-top:17px}
 .admin-note a{color:#2a7747;font-weight:800;text-decoration:none}
@@ -42,18 +43,18 @@ footer{text-align:center;padding:28px;color:#8ca28c;font-size:12px}
 <header><div class="header"><div class="identity"><div class="mark" aria-hidden="true">OC</div><div><strong>ONBOARD CORRUGATED</strong><small>Contractor document portal</small></div></div><a class="top-link" href="/admin">Onboard team access</a></div></header>
 <main>
 <section class="hero"><p class="eyebrow">Welcome / Contractor Gateway</p><h1>Making contractor paperwork simpler.</h1>
-<p>Upload RAMS, insurance and qualifications from your phone, tablet or computer, before visiting Onboard Corrugated. You'll need your individual invitation link to begin.</p></section>
+<p>Register your company and upload RAMS, insurance and training certificates from your phone or computer. No individual invitation or account is needed.</p></section>
 <div class="layout">
 <section class="card">
-<h2>Contractors — get started</h2><p>Have you received an <strong>individual invitation link</strong> from Onboard? Open it directly, or paste it below.</p>
-<form id="landing-form"><label for="invitation-link">Your invitation link</label><input id="invitation-link" type="text" required autocomplete="off" spellcheck="false" placeholder="Paste the secure link from Onboard"><button type="submit">Open my submission form</button></form>
+<h2>Contractors — get started</h2><p>Simply open the registration form, add your company details and upload the relevant documents. You can return to the same page whenever you need to submit new paperwork.</p>
+<a class="register-button" href="/register">Register as a contractor and upload documents</a>
 <p id="message" role="status" aria-live="polite"></p>
-<p class="subtle">No invitation yet? Contact your Onboard site representative. Links are unique, expiring and can only be used once.</p>
+<p class="subtle">No login or invitation is required. Every submission is reviewed by Onboard before site access or work can be authorised.</p>
 </section>
 <aside class="card"><h2>Three simple steps</h2>
-<div class="steps"><div class="step"><div class="number">1</div><div><strong>Open your link</strong><span>Check your company and the planned work.</span></div></div>
-<div class="step"><div class="number">2</div><div><strong>Add your details</strong><span>Enter contact information and relevant work qualifications.</span></div></div>
-<div class="step"><div class="number">3</div><div><strong>Upload and submit</strong><span>Attach RAMS, insurance and certificates for Onboard's review.</span></div></div></div>
+<div class="steps"><div class="step"><div class="number">1</div><div><strong>Open the registration page</strong><span>Use the same public address or scan Onboard's QR code.</span></div></div>
+<div class="step"><div class="number">2</div><div><strong>Tell us about your work</strong><span>Enter the company, contact details and what you plan to do on site.</span></div></div>
+<div class="step"><div class="number">3</div><div><strong>Upload documents</strong><span>Submit RAMS, insurance and certificates for Onboard's review.</span></div></div></div>
 <div class="admin-note"><p><strong>Onboard administrator?</strong></p><a href="/admin">Manage contractor invitations</a></div>
 </aside>
 </div>
@@ -61,15 +62,7 @@ footer{text-align:center;padding:28px;color:#8ca28c;font-size:12px}
 </main>
 <script>
 'use strict';
-document.getElementById('landing-form').onsubmit=event=>{
- event.preventDefault();
- const entered=document.getElementById('invitation-link').value.trim();
- const message=document.getElementById('message');
- try{
-  const candidate=/^[a-f0-9]{64}$/.test(entered)?'/invite/'+entered:entered;
-  const url=new URL(candidate,location.origin);
-  if(url.origin!==location.origin||url.search||url.hash||!/^\/invite\/[a-f0-9]{64}$/.test(url.pathname))throw Error('Please paste a valid invitation link issued by Onboard.');
-  location.assign(url.pathname);
- }catch(error){message.textContent=error.message}
-};
+// The permanent contractor registration address is intentionally not individualised.
+const register=document.querySelector('.register-button');
+if(register){register.setAttribute('aria-label','Open Onboard contractor self-registration and document upload form')}
 </script></body></html>
