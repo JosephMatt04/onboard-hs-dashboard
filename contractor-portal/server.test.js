@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const os=require('node:os'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {createPortal}=require('./server');
+const {run:adminCommand}=require('./admin-cli');
 function run(portal){
  return new Promise(resolve=>{
   const server=http.createServer(portal.handler);
@@ -59,5 +60,27 @@ test('contractor submission requires the site authorisation declaration',async()
   assert.equal(bad.status,400);
   const valid=await fetch(base+'/api/invite/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Person',email:'person@example.test',acknowledged:true,documents:[]})});
   assert.equal(valid.status,201);
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('administrator can issue shareable HTTPS links and export submissions without changing dashboard data',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-cli-'));
+ const key='c'.repeat(64);
+ const portal=createPortal({adminKey:key,dataFile:path.join(dir,'data.json')});
+ const {server,base}=await run(portal);
+ const env={CONTRACTOR_PORTAL_ADMIN_KEY:key,CONTRACTOR_PORTAL_URL:base,CONTRACTOR_PORTAL_PUBLIC_URL:'https://portal.example.org/'};
+ try{
+  const invite=await adminCommand(['invite','ABC Electrical','Maintenance checks','4'],env);
+  assert.match(invite.url,/^https:\/\/portal\.example\.org\/invite\/[a-f0-9]{64}$/);
+  const token=invite.url.split('/').pop();
+  const details=await fetch(base+'/api/invite/'+token);
+  assert.equal((await details.json()).company,'ABC Electrical');
+  const output=path.join(dir,'contractor-submissions.json');
+  const exported=await adminCommand(['export',output],env);
+  assert.equal(exported.count,0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(output,'utf8')).submissions,[]);
+  await assert.rejects(adminCommand(['export',output],env),/EEXIST/);
+  await assert.rejects(adminCommand(['invite','ABC','Work'],{...env,CONTRACTOR_PORTAL_PUBLIC_URL:'http://unsafe.example.org/'}),/HTTPS/);
+  await assert.rejects(adminCommand(['invite','ABC','Work'],{...env,CONTRACTOR_PORTAL_URL:'https://example.org'}),/loopback/);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
