@@ -49,6 +49,13 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
    const url=new URL(req.url,'http://localhost');
    const method=req.method;
    if(url.pathname==='/health'&&method==='GET')return send(res,200,{ok:true});
+   if(method==='GET'&&(url.pathname==='/admin'||url.pathname==='/admin/')){
+    const adminPage=fs.readFileSync(path.join(__dirname,'public','admin.html'),'utf8');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+      'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+      'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+    return res.end(adminPage);
+   }
    if(method==='GET'&&/^\/invite\/[a-f0-9]{64}$/.test(url.pathname)){
     const token=url.pathname.split('/')[2];
     if(!findInvite(token))return send(res,404,{error:'Invitation expired or invalid'});
@@ -123,6 +130,8 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
 }
 if(require.main===module){
  const portal=createPortal();
- http.createServer(portal.handler).listen(Number(process.env.PORT||8787),'127.0.0.1',()=>console.log('Contractor portal listening locally behind HTTPS reverse proxy'));
+ const host=process.env.CONTRACTOR_PORTAL_BIND||'127.0.0.1';
+ if(host!=='127.0.0.1'&&process.env.CONTRACTOR_PORTAL_BEHIND_HTTPS_PROXY!=='true')throw Error('Non-local binding requires CONTRACTOR_PORTAL_BEHIND_HTTPS_PROXY=true and a secured HTTPS reverse proxy');
+ http.createServer(portal.handler).listen(Number(process.env.PORT||8787),host,()=>console.log('Contractor portal listening behind HTTPS reverse proxy'));
 }
 module.exports={createPortal};
