@@ -1,10 +1,27 @@
 # Onboard Contractor Portal — optional hosted companion
 
+## Current workflow: one permanent registration address
+
+**Contractors no longer need a separate invitation link.** The recommended public address is
+`https://contractor-portal-production-5c873a8d.up.railway.app/register`
+and the welcome page offers a prominent **Register as a contractor and upload documents** button.
+
+Contractors supply their own company name, work scope and contact details, then upload categorized RAMS, insurance and training/competence documents and confirm the site-authorisation declaration. Submissions are stored under source `self-registration` and **are not automatically approved**.
+
+Onboard can display or print the **single permanent Contractor Portal QR** from the internal H&S Dashboard's Contractor Gateway header; there is no longer a need to create a QR for each company. Administrators use `/admin` to download confidential submissions and select **Import contractor submissions** in the internal Gateway. The importer de-duplicates by submission ID and marks new records **Awaiting Documents** for review.
+
+Old single-use invitations continue to work where already issued. Their admin controls are now in an **Advanced** section, not the default workflow.
+
+### Security before real use
+
+This public, no-login submission endpoint increases abuse exposure. It has input/file size caps, a basic in-process rate limiter, file signature checks, a honeypot, same-origin browser checks and no admin API access. **These are not a full production security solution.** Obtain company IT sign-off, deploy edge-level rate limiting/bot protection, antivirus and document scanning, retention/deletion policies, access/audit logging and encrypted backups before soliciting real contractor files. All submissions require manual RAMS, insurance, competency, induction and permit checks before work.
+
+
 This is **not a replacement** for the existing Onboard H&S Dashboard or its Contractor Gateway. The internal Dashboard remains the authoritative place to review contractor documentation, arrange induction, and coordinate permits.
 
 ## Capabilities
 
-An Onboard administrator creates a short-lived, single-use invitation for one company and a defined work scope. The contractor opens the invitation URL on a phone or computer and submits contact details, a RAMS reference, competence information and supporting PDF/JPG/PNG files. The administrator exports submitted records for review and imports that export using **Contractor Gateway → Import contractor submissions** inside the existing dashboard. Imported records are marked **Awaiting Documents**; no approvals or permits are issued automatically.
+The portal supports one permanent public registration URL. For backward compatibility, an Onboard administrator may also create an optional short-lived, single-use invitation for one company and a defined work scope. The contractor opens the invitation URL on a phone or computer and submits contact details, a RAMS reference, competence information and supporting PDF/JPG/PNG files. The administrator exports submitted records for review and imports that export using **Contractor Gateway → Import contractor submissions** inside the existing dashboard. Imported records are marked **Awaiting Documents**; no approvals or permits are issued automatically.
 
 ## Important prerequisites
 
