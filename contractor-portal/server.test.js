@@ -92,7 +92,7 @@ test('hosted portal has invitation landing page and a key-protected administrato
  try{
   const home=await fetch(base+'/');
   assert.equal(home.status,200);
-  assert.ok((await home.text()).includes('individual invitation link'));
+  assert.ok((await home.text()).includes('No individual invitation or account is needed'));
   const adminPage=await fetch(base+'/admin');
   assert.equal(adminPage.status,200);
   const html=await adminPage.text();
@@ -119,9 +119,10 @@ test('light Onboard portal design works across welcome, administrator and contra
   const inviteResult=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example Engineer',work:'Machine servicing'})});
   const {token}=await inviteResult.json();
   for(const [route,labels] of [
-   ['/', ['Making contractor paperwork simpler.','Open my submission form','Three simple steps']],
-   ['/admin', ['Manage contractor invitations','Check administrator access','Generate contractor invitation','Download submissions for review']],
-   ['/invite/'+token, ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']]
+   ['/', ['Making contractor paperwork simpler.','Register as a contractor and upload documents','Three simple steps']],
+   ['/admin', ['Manage contractor submissions','Check administrator access','Generate contractor invitation','Download submissions for review']],
+   ['/invite/'+token, ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']],
+   ['/register', ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']]
   ]){
    const response=await fetch(base+route);assert.equal(response.status,200,route);
    const text=await response.text();
@@ -136,5 +137,48 @@ test('light Onboard portal design works across welcome, administrator and contra
   const form=await (await fetch(base+'/invite/'+token)).text();
   for(const category of ['RAMS','Insurance','Competence','Other'])assert.ok(form.includes('data-category="'+category+'"'));
   assert.ok(form.includes('id="acknowledge"'));
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('any contractor can self-register without a token; exported records remain review-only',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-public-signup-'));
+ const key='f'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'db.json')});
+ const {server,base}=await run(portal);
+ try{
+  const page=await fetch(base+'/register');
+  assert.equal(page.status,200);
+  assert.match(await page.text(),/self-registration-fields/);
+  const data={company:'Public Engineering Ltd',work:'Inspect lift equipment',contactName:'Test Contact',email:'test@example.org',acknowledged:true,website:'',documents:[]};
+  const submit=(body,headers={})=>fetch(base+'/api/register',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+  assert.equal((await submit({...data,company:''})).status,400);
+  assert.equal((await submit({...data,acknowledged:false})).status,400);
+  assert.equal((await submit(data,{Origin:'https://wrong.example'})).status,403);
+  assert.equal((await submit({...data,documents:[{name:'fake.pdf',category:'RAMS',data:'data:application/pdf;base64,'+Buffer.from('not a pdf').toString('base64')}]})).status,400);
+  const accepted=await submit(data,{Origin:base});
+  assert.equal(accepted.status,201);
+  assert.match((await accepted.json()).message,/review/);
+  assert.equal((await submit({...data,website:'http://spam.example'})).status,201);
+  const admin=await fetch(base+'/api/admin/submissions',{headers:{Authorization:'Bearer '+key}});
+  assert.equal(admin.status,200);
+  const exported=await admin.json();
+  assert.equal(exported.submissions.length,1);
+  assert.equal(exported.submissions[0].source,'self-registration');
+  assert.equal(exported.submissions[0].invitationId,null);
+  assert.equal(exported.submissions[0].company,'Public Engineering Ltd');
+  assert.equal((await fetch(base+'/api/admin/submissions')).status,401);
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('public registration rate limiting and invitation route remain separate',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-public-limits-'));
+ const key='1'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'db.json')});
+ const {server,base}=await run(portal);
+ try{
+  const request=()=>fetch(base+'/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:'',work:''})});
+  for(let i=0;i<30;i++)assert.equal((await request()).status,400);
+  const result=await request();assert.equal(result.status,429);
+  assert.ok(Number(result.headers.get('Retry-After'))>0);
+  const admin=await fetch(base+'/api/admin/invites',{headers:{Authorization:'Bearer '+key}});
+  assert.equal(admin.status,200);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });

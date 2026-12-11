@@ -54,6 +54,9 @@ button:disabled{opacity:.6;cursor:wait}
 .download-block{background:#f8fbf6;border:1px solid #e1ede0;border-radius:12px;padding:15px}
 hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
 .page-footer{padding:22px 0 0;color:#8aa18e;font-size:12px;text-align:center}
+.portal-link{padding:13px 14px;border-radius:10px;border:1px dashed #aacd9a;background:#f5fbed;color:#29643b!important;font-weight:750;overflow-wrap:anywhere}
+.action-link{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:13px 18px;background:#8dc442;color:#163524!important;font-weight:850;border-radius:10px;text-decoration:none;font-size:14px}.action-link:hover{background:#aedb65}
+.legacy-invites{background:#f5f9f3;border:1px solid #dfeadd;border-radius:12px;padding:12px}.legacy-invites summary{cursor:pointer;font-weight:750;color:#4f7057}.legacy-invites .panel{box-shadow:none;margin-top:13px}
 @media(max-width:800px){.layout{grid-template-columns:1fr}.sidebar-card{position:static}.hero{padding:26px 24px}.steps{margin:16px 0}}
 @media(max-width:540px){main{padding:17px 13px 48px}.site-header-inner{padding:12px 14px}.top-label{display:none}.hero{border-radius:15px;padding:23px 19px}.panel{padding:19px;border-radius:14px}.actions button{width:100%}.step-chip{font-size:11px;padding:8px 10px}}
 </style></head>
@@ -63,19 +66,25 @@ hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
   <span class="top-label">Administrator workspace</span>
 </div></header>
 <main>
-<section class="hero"><p class="eyebrow">Contractor Gateway / Onboard team</p><h1>Manage contractor invitations</h1>
-<p>Create a secure link for each contractor, share it by email or QR code, and download their documents for review — all from one page.</p></section>
-<div class="steps" aria-label="Portal workflow"><span class="step-chip"><b>1</b> Verify access</span><span class="step-chip"><b>2</b> Create invitation</span><span class="step-chip"><b>3</b> Review documents</span></div>
+<section class="hero"><p class="eyebrow">Contractor Gateway / Onboard team</p><h1>Manage contractor submissions</h1>
+<p>Give every contractor the same registration address or QR code. They provide their own details and documents; you review their submissions.</p></section>
+<div class="steps" aria-label="Portal workflow"><span class="step-chip"><b>1</b> Share portal</span><span class="step-chip"><b>2</b> Verify admin access</span><span class="step-chip"><b>3</b> Review documents</span></div>
 <p id="status" role="status" aria-live="polite"></p>
 <div class="layout"><div class="stack">
+<section class="panel" aria-labelledby="portal-share-heading">
+<div class="panel-heading"><div class="number">1</div><div><h2 id="portal-share-heading">Permanent contractor registration</h2><p>Share this same address with everyone. No individual invitation needed.</p></div></div>
+<p class="helper">One portal address for every company:</p><p class="portal-link" id="registration-url">Loading address…</p>
+<div class="actions"><a class="action-link" href="/register" target="_blank" rel="noopener noreferrer">Open registration form</a><button id="copy-public" class="secondary" type="button">Copy permanent link</button></div>
+<p class="helper">Display or print the matching QR from the Contractor Gateway in your desktop H&S Dashboard.</p>
+</section>
 <section class="panel" aria-labelledby="access-heading">
- <div class="panel-heading"><div class="number">1</div><div><h2 id="access-heading">Administrator access</h2><p>Enter your private portal key to manage invitations.</p></div></div>
+ <div class="panel-heading"><div class="number">2</div><div><h2 id="access-heading">Administrator access</h2><p>Enter your private portal key to download and review contractor submissions.</p></div></div>
  <label for="key">Administrator key <span class="field-note">Find it in Railway → contractor-portal → Variables</span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your administrator key"></label>
  <div class="actions"><button class="secondary" id="check" type="button">Check administrator access</button><button class="secondary" id="clear" type="button">Clear key</button></div>
  <p class="helper">The key is used only in this tab and is not saved in your browser storage.</p>
 </section>
-<section class="panel" aria-labelledby="invite-heading">
- <div class="panel-heading"><div class="number">2</div><div><h2 id="invite-heading">Create a contractor invitation</h2><p>Assign the invitation to a company and the work planned on site.</p></div></div>
+<details class="legacy-invites"><summary>Advanced: older individual invitation links</summary><section class="panel" aria-labelledby="invite-heading">
+ <div class="panel-heading"><div class="number">•</div><div><h2 id="invite-heading">Legacy individual invitation</h2><p>For older workflows only. The normal registration process uses the permanent portal.</p></div></div>
  <form id="invite">
  <label>Contractor company <input name="company" maxlength="140" required placeholder="e.g. ABC Maintenance Ltd" autocomplete="organization"></label>
  <label>Work being undertaken <textarea name="work" maxlength="500" required rows="3" placeholder="e.g. BHS corrugator servicing and planned maintenance"></textarea></label>
@@ -86,7 +95,7 @@ hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
  <p id="link"></p><p id="expiration" class="muted"></p>
  <div class="actions"><button id="copy" type="button">Copy contractor link</button><button id="open" type="button" class="secondary">Test opening form</button></div>
  <p class="helper">Paste the link into your H&S Dashboard contractor record's <strong>QR Upload</strong> window. Links are single-use and are not automatically emailed.</p></div>
-</section>
+</section></details>
 <section class="panel" aria-labelledby="review-heading">
  <div class="panel-heading"><div class="number">3</div><div><h2 id="review-heading">Review contractor submissions</h2><p>Export completed forms and supporting documents into the H&S Dashboard.</p></div></div>
  <div class="download-block"><p><strong>Where do documents go?</strong> Your downloaded file can be imported using <strong>H&S Dashboard → Contractor Gateway → Import contractor submissions</strong>.</p>
@@ -95,9 +104,9 @@ hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
 </section>
 </div>
 <aside class="panel sidebar-card" aria-label="Guidance">
- <h2>Before you share a link</h2>
+ <h2>One address for every contractor</h2>
  <p class="warning"><strong>Administrator access is restricted.</strong> Never send the administrator key or this page to a contractor.</p>
- <ul><li>One link is for one contractor's submission.</li><li>Set an expiry that suits the work.</li><li>Use <strong>Copy contractor link</strong> to share it privately.</li><li>Contractors cannot view the H&S Dashboard.</li></ul>
+ <ul><li>Use the same permanent registration URL or QR code.</li><li>Contractors enter their own company and work details.</li><li>Check submissions before marking them approved.</li><li>Contractors cannot view the H&S Dashboard.</li></ul>
  <hr>
  <div class="tip"><strong>Work authorisation remains separate.</strong> RAMS and uploaded documents must be checked by Onboard before any contractor starts work.</div>
 </aside></div>
@@ -106,6 +115,9 @@ hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);let latestLink='';
+byId('registration-url').textContent=location.origin+'/register';
+byId('copy-public').onclick=async()=>{const url=location.origin+'/register';try{await navigator.clipboard.writeText(url);status('Permanent contractor portal link copied.')}catch(e){status('Copy the address above.',true)}};
+
 function status(message,error=false){const el=byId('status');el.textContent=message;el.classList.toggle('error',error)}
 async function admin(endpoint,{method='GET',body}={}){
  const key=byId('key').value.trim();

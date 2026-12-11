@@ -36,6 +36,52 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
   const hashed=sha(token);
   return db.invites.find(x=>x.tokenHash===hashed&&x.expiresAt>now()&&!x.revokedAt&&!x.usedAt)||null;
  }
+ // The uninvited registration route is public. These coarse process limits are
+ // defence-in-depth, NOT a substitute for Railway/WAF abuse controls.
+ const rateHits=new Map();
+ let totalHits=[];
+ function publicAllowed(req){
+  const cutoff=now()-10*60*1000;
+  totalHits=totalHits.filter(t=>t>cutoff);
+  const address=String(req.socket.remoteAddress||'unknown');
+  const key=sha(address);
+  const hits=(rateHits.get(key)||[]).filter(t=>t>cutoff);
+  if(totalHits.length>=120||hits.length>=30)return false;
+  hits.push(now());totalHits.push(now());rateHits.set(key,hits);
+  if(rateHits.size>10000)rateHits.clear();
+  return true;
+ }
+ function parseSubmission(input,company,work,invitationId,source){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid submission details');
+  const contactName=clean(input.contactName,140),email=clean(input.email,180),phone=clean(input.phone,70);
+  if(!company||!work)throw Error('Company and planned work are required');
+  if(!contactName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Contact name and a valid email are required');
+  if(input.acknowledged!==true)throw Error('Please confirm the declaration before submitting');
+  const documents=Array.isArray(input.documents)?input.documents:[];
+  if(documents.length>8)throw Error('Maximum eight documents');
+  let totalFileBytes=0;
+  const savedDocs=[];
+  for(const doc of documents){
+   if(!doc||typeof doc!=='object'||typeof doc.data!=='string')throw Error('Invalid document data');
+   const name=clean(doc.name,120),category=clean(doc.category,30);
+   if(!['RAMS','Insurance','Competence','Other'].includes(category))throw Error('Choose a document category');
+   if(!/\.(pdf|png|jpg|jpeg)$/i.test(name)||!/^data:(application\/pdf|image\/(png|jpeg));base64,[A-Za-z0-9+/=]+$/.test(doc.data))throw Error('Only PDF, JPG and PNG documents accepted');
+   const bytes=Buffer.from(doc.data.split(',')[1],'base64');
+   if(!bytes.length||bytes.length>5*1024*1024)throw Error('Each document must be at most 5 MB');
+   totalFileBytes+=bytes.length;
+   if(totalFileBytes>8*1024*1024)throw Error('Combined documents must not exceed 8 MB');
+   // Reject arbitrary payloads merely renamed with .pdf/.png/.jpg.
+   const validPdf=/^%PDF-/.test(bytes.toString('ascii',0,5));
+   const validPng=bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+   const validJpeg=bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+   if(!((/\.pdf$/i.test(name)&&validPdf)||(/\.png$/i.test(name)&&validPng)||(/\.(jpe?g)$/i.test(name)&&validJpeg)))throw Error('Document content does not match its file type');
+   savedDocs.push({name,category,data:doc.data,size:bytes.length});
+  }
+  return {id:crypto.randomUUID(),invitationId,source,company,work,contactName,email,phone,
+   proposedDates:clean(input.proposedDates,160),ramsReference:clean(input.ramsReference,250),
+   competence:clean(input.competence,2500),notes:clean(input.notes,2500),
+   submittedAt:new Date(now()).toISOString(),acknowledged:true,documents:savedDocs};
+ }
  function readBody(req){
   return new Promise((resolve,reject)=>{
    let total=0,parts=[];
@@ -53,6 +99,31 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
     const html=fs.readFileSync(path.join(__dirname,'public','home.html'),'utf8');
     res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
     return res.end(html);
+   }
+   if(method==='GET'&&url.pathname==='/register'){
+    const html=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+     'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+    return res.end(html);
+   }
+   if(url.pathname==='/api/register'){
+    if(method!=='POST')return send(res,405,{error:'Method not allowed'});
+    if(String(req.headers['content-type']||'').split(';')[0].trim().toLowerCase()!=='application/json')
+     return send(res,415,{error:'JSON submissions only'});
+    const origin=req.headers.origin;
+    if(origin){let parsed;try{parsed=new URL(origin)}catch(e){return send(res,403,{error:'Invalid request origin'})}
+     if(parsed.host!==req.headers.host)return send(res,403,{error:'Cross-site submissions are not allowed'});}
+    if(!publicAllowed(req))return send(res,429,{error:'Too many submissions. Please try again later'},{'Retry-After':'600'});
+    const input=await readBody(req);
+    if(typeof input.website==='string'&&input.website.trim())return send(res,201,{ok:true,message:'Submission received. Onboard will review your details.'});
+    const company=clean(input.company,140),work=clean(input.work,500);
+    if(!company||!work)return send(res,400,{error:'Please enter your company and the work to be undertaken'});
+    let submission;
+    try{submission=parseSubmission(input,company,work,null,'self-registration')}
+    catch(e){return send(res,400,{error:e.message})}
+    db.submissions.push(submission);
+    try{save()}catch(e){db.submissions.pop();throw e}
+    return send(res,201,{ok:true,id:submission.id,message:'Registration received. Onboard will review your details and documents before any site access or work is authorised.'});
    }
    if(method==='GET'&&url.pathname==='/admin'){
     const html=fs.readFileSync(path.join(__dirname,'public','admin.html'),'utf8');
@@ -100,30 +171,12 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
     if(method==='GET')return send(res,200,{company:invite.company,work:invite.work,expiresAt:new Date(invite.expiresAt).toISOString()});
     if(method==='POST'){
      const input=await readBody(req);
-     const company=invite.company;
-     const contactName=clean(input.contactName,140),email=clean(input.email,180),phone=clean(input.phone,70);
-     if(!contactName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,400,{error:'Contact name and valid email are required'});
-     if(input.acknowledged!==true)return send(res,400,{error:'Please confirm the accuracy and site-authorisation acknowledgement before submitting'});
-     const documents=Array.isArray(input.documents)?input.documents:[];
-     if(documents.length>8)return send(res,400,{error:'Maximum eight documents'});
-     let totalFileBytes=0;const savedDocs=[];
-     for(const d of documents){
-      const name=clean(d.name,120),category=clean(d.category,30);
-      if(!['RAMS','Insurance','Competence','Other'].includes(category))return send(res,400,{error:'Choose a document category'});
-      if(!/\.(pdf|png|jpg|jpeg)$/i.test(name)||!/^data:(application\/pdf|image\/(png|jpeg));base64,[A-Za-z0-9+/=]+$/.test(d.data||''))return send(res,400,{error:'Only PDF, JPG and PNG documents accepted'});
-      const bytes=Buffer.from(d.data.split(',')[1],'base64');
-      if(!bytes.length||bytes.length>5*1024*1024)return send(res,400,{error:'Each document must be at most 5 MB'});
-      totalFileBytes+=bytes.length;if(totalFileBytes>8*1024*1024)return send(res,400,{error:'Combined documents must not exceed 8 MB'});
-      savedDocs.push({name,category,data:d.data,size:bytes.length});
-     }
-     // Re-check and mark one-time use before returning success. In a single Node worker,
-     // the synchronous save prevents two handlers from accepting the same token.
+     let submission;
+     try{submission=parseSubmission(input,invite.company,invite.work,invite.id,'invitation')}
+     catch(e){return send(res,400,{error:e.message})}
      if(!findInvite(match[1]))return send(res,409,{error:'Invitation already used'});
-     const submission={id:crypto.randomUUID(),invitationId:invite.id,company,work:invite.work,contactName,email,phone,
-       proposedDates:clean(input.proposedDates,160),ramsReference:clean(input.ramsReference,250),
-       competence:clean(input.competence,2500),notes:clean(input.notes,2500),
-       submittedAt:new Date(now()).toISOString(),acknowledged:true,documents:savedDocs};
-     db.submissions.push(submission);invite.usedAt=now();save();
+     db.submissions.push(submission);invite.usedAt=now();
+     try{save()}catch(e){db.submissions.pop();invite.usedAt=null;throw e}
      return send(res,201,{ok:true,id:submission.id,message:'Submission received. Onboard will review documents before any site access or work is authorised.'});
     }
     return send(res,405,{error:'Method not allowed'});
