@@ -81,7 +81,7 @@ async function checkedFetch(url,options){const res=await fetch(url,options);cons
 (async()=>{try{
  if(publicRegistration){
   document.querySelector('h1').textContent='Register your company and upload documents';
-  document.querySelector('.hero p:last-child').textContent='No invitation needed. Complete your company details and attach the paperwork for the work you plan to undertake at Onboard Corrugated.';
+  document.querySelector('.reg-hero p:last-child').textContent='No invitation needed. Complete your company details and attach the paperwork for the work you plan to undertake at Onboard Corrugated.';
   const fields=document.getElementById('self-registration-fields');
   fields.hidden=false;
   document.getElementById('company').required=true;
