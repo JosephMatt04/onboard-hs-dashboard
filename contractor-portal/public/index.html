@@ -1,110 +1,41 @@
-<!doctype html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>Onboard Corrugated | Contractor Document Submission</title>
-<style>
-:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#18352a;background:#f5f9f3;font-size:16px}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 95% 5%,#e5f3d7 0,transparent 32%),#f5f9f3}
-button,input,select,textarea{font:inherit}
-button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #83bb45;outline-offset:2px}
-.site-header{background:#fff;border-bottom:1px solid #deeadb}
-.site-header-inner{max-width:950px;padding:16px 24px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.identity{display:flex;gap:12px;align-items:center}.brand{display:grid;place-items:center;background:#b9e164;color:#203c27;font-weight:900;font-size:19px;border-radius:13px;width:48px;height:48px;box-shadow:0 4px 15px #6b9e3b20}
-.identity strong{display:block;letter-spacing:.035em;font-size:13px}.identity span{display:block;font-size:12px;color:#66816f;margin-top:2px}
-.secure{font-size:12px;padding:9px 13px;border:1px solid #cce5c6;background:#edf8e8;color:#28643c;font-weight:750;border-radius:99px}
-.wrap{max-width:950px;margin:0 auto;padding:29px 24px 75px}
-.eyebrow{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;color:#288345;margin:0 0 10px}
-.hero{background:linear-gradient(117deg,#e7f5d8 0,#f7fdf2 65%,#fff);border:1px solid #d6e9c7;padding:32px 34px;border-radius:22px;position:relative;overflow:hidden}
-.hero::after{content:"";position:absolute;width:240px;height:240px;border:34px solid #9cc96c20;border-radius:50%;right:-100px;top:-125px;pointer-events:none}
-h1{font-size:clamp(28px,4vw,39px);letter-spacing:-.04em;line-height:1.18;margin:0 0 11px;color:#1b452d}
-.hero p:last-child{color:#496957;max-width:630px;line-height:1.7;font-size:15px;margin:0}
-.steps{display:flex;gap:10px;margin:19px 0 23px;flex-wrap:wrap}
-.step-chip{display:flex;align-items:center;gap:9px;border-radius:99px;padding:9px 12px;background:#fff;border:1px solid #dfeadb;color:#506b59;font-weight:750;font-size:12px}
-.step-chip b{display:grid;place-items:center;border-radius:50%;background:#e5f5d1;color:#286b3c;width:24px;height:24px}
-.card{border:1px solid #dce9d8;background:#fff;border-radius:17px;box-shadow:0 8px 28px #1e502712;padding:25px;margin:17px 0;min-width:0}
-.section-head{display:flex;gap:13px;align-items:start;margin-bottom:18px}
-.section-num{background:#e8f6d8;color:#347642;font-weight:900;width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center}
-h2{font-size:19px;margin:0 0 6px;letter-spacing:-.02em;color:#204531}
-.section-head p{font-size:13px;color:#617d68;margin:0;line-height:1.5}
-.muted{color:#687e6e;font-size:13px;line-height:1.55}
-#invitation{border-color:#b9dca3;background:#f4fbed}
-#invitation h2{font-size:20px;margin:0 0 8px}
-#invitation p{margin:6px 0;font-size:14px;line-height:1.55;color:#3c5c46}
-.notice{background:#fff8e6;border:1px solid #f0dcaa;padding:16px 18px;border-radius:12px;color:#765a24;line-height:1.55;font-size:13px;margin:17px 0}
-.form-section{border-bottom:1px solid #e6efe4;padding-bottom:20px;margin-bottom:21px}
-.form-section:last-of-type{border:0;padding-bottom:0;margin-bottom:0}
-label{display:grid;gap:7px;margin:15px 0;font-size:13px;font-weight:750;color:#324f3b}
-input:not([type=checkbox]),textarea{width:100%;background:#fdfefd;border:1.5px solid #ccdfcf;border-radius:10px;padding:12px 14px;color:#1a3927;min-height:48px}
-textarea{min-height:93px;resize:vertical;line-height:1.55}
-input::placeholder,textarea::placeholder{color:#84978a}
-.field-help{display:block;color:#789080;font-weight:450;font-size:12px;margin-top:1px}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 17px}
-.documents{margin:0;border:0;padding:0;min-width:0}
-.documents legend{font-size:19px;font-weight:800;letter-spacing:-.02em;color:#204531;margin-bottom:2px}
-.upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
-.upload-card{border:1.5px dashed #a9d199;background:#f8fcf6;border-radius:12px;padding:16px;margin:0;display:grid;gap:7px;align-content:start}
-.upload-card:hover,.upload-card:focus-within{border-color:#4b9e55;background:#f1faea}
-.upload-card strong{color:#265637;font-size:14px;display:block}
-.upload-card small{font-weight:450;color:#698071;font-size:12px;line-height:1.5;display:block}
-.upload-card input{font-size:12px;padding:8px!important;min-height:0!important;background:transparent!important;border:0!important;width:100%!important;cursor:pointer}
-.upload-card input::file-selector-button{background:#e0f3d4;color:#275739;border:1px solid #b4d99f;border-radius:8px;padding:9px;margin-right:10px;font-weight:800;cursor:pointer}
-.acknowledge{display:flex;gap:12px;align-items:start;font-size:13px;line-height:1.65;color:#41634b;font-weight:550;background:#f5f9f3;border:1px solid #e2eede;border-radius:12px;padding:16px}
-.acknowledge input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:#609b3d}
-button{cursor:pointer;background:#88bf45;color:#1c3826;border:0;border-radius:10px;padding:14px 20px;min-height:50px;font-size:14px;font-weight:850}
-button:hover{background:#a8d86b}button:disabled{opacity:.65;cursor:wait}
-.submit-row{display:flex;align-items:center;gap:14px;justify-content:space-between;margin-top:20px}
-.submit-row small{max-width:330px;color:#758a78;font-size:12px;line-height:1.5}
-#response{color:#235c36;font-weight:750;font-size:14px}
-#response:not(:empty){background:#eef9e9;border:1px solid #c6e5bb;border-radius:12px;padding:16px 18px;margin:20px 0}
-.page-footer{text-align:center;color:#8da28e;font-size:12px;padding-top:14px}
-.visually-hidden{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-@media(max-width:690px){.cols,.upload-grid{grid-template-columns:1fr}.submit-row{align-items:stretch;flex-direction:column}.submit-row button{width:100%}}
-@media(max-width:520px){.site-header-inner{padding:12px 15px}.secure{display:none}.wrap{padding:17px 13px 50px}.hero{padding:23px 19px;border-radius:15px}.card{padding:19px;border-radius:14px}.step-chip{font-size:11px;padding:8px 10px}}
-
-/* Contractor Gateway 2026: shared accessible visual system */
-:root{--cg-green:#638d24;--cg-lime:#c3d417;--cg-orange:#f58220;--cg-ink:#202925;--cg-muted:#66766d;--cg-line:#e0e8de;--cg-bg:#f5f7f3;--cg-shadow:0 14px 40px rgba(30,57,39,.055);font-family:Inter,"Segoe UI",Arial,sans-serif;color:var(--cg-ink);background:var(--cg-bg)}
-body{background:var(--cg-bg);color:var(--cg-ink)}
-.site-header,header:not(.hero){background:#fff;border-bottom:1px solid var(--cg-line)}
-.site-header-inner,.header{max-width:1180px;padding:17px 28px}
-.identity{gap:15px}.identity strong{font-size:16px;font-weight:850;color:#263329;letter-spacing:-.035em}
-.identity span,.identity small{color:#6d796f;font-size:12px}
-.mark,.brand{background:none!important;border-radius:0!important;width:76px!important;height:52px!important;box-shadow:none!important;display:flex!important;align-items:center;justify-content:center;overflow:visible!important}
-.brand img,.mark img{max-height:52px;max-width:76px;width:100%;height:100%;object-fit:contain;display:block}
-main,.wrap{max-width:1180px;padding-top:36px}
-.hero{border:0!important;box-shadow:none!important;background:#1f2923!important;color:#fff!important;border-radius:24px!important;padding:42px 46px!important;position:relative;isolation:isolate}
-.hero:before{content:"";position:absolute;inset:auto 0 0 auto;width:34%;height:100%;background:linear-gradient(135deg,transparent,rgba(195,212,23,.16));pointer-events:none;border-radius:24px}
-.hero:after{border:1px solid rgba(195,212,23,.25)!important;width:280px!important;height:280px!important;right:-95px!important;top:-120px!important}
-.hero h1,.hero>h1{font-size:clamp(29px,4vw,46px)!important;max-width:690px;letter-spacing:-.045em!important;color:#fff!important}
-.hero p,.hero p:last-child,.hero>p:last-child{color:#d3dfd0!important;max-width:650px;font-size:15px}
-.eyebrow{color:#d3e961!important;letter-spacing:.13em}
-.card,.panel{border-radius:18px;border:1px solid var(--cg-line);background:#fff;box-shadow:var(--cg-shadow)}
-h2,.panel h2,.card h2,.documents legend{color:#263a2a!important;letter-spacing:-.025em}
-button,.register-button,.action-link{background:#c3d417!important;color:#222c1b!important;border-radius:11px!important;box-shadow:none!important;font-weight:800}
-button:hover,.register-button:hover,.action-link:hover{background:#d5e547!important}
-button.secondary{background:#eef3e8!important;border:1px solid #d7e3d1!important;color:#355439!important}
-button.secondary:hover{background:#e1edd8!important}
-input:not([type=checkbox]),textarea,select{background:#fcfdfa!important;border:1px solid #cad8c6!important;color:#25392a!important;border-radius:11px}
-input:focus,textarea:focus,select:focus{outline:3px solid #c3d41799!important;outline-offset:1px}
-.step-chip{background:#fff;border:1px solid #dce8d8;border-radius:12px;color:#4b6150;padding:12px 16px}
-.step-chip b,.number,.section-num{background:#edf4d7;color:#456d29;border-radius:10px}
-.upload-card{background:#f7faf5!important;border:1.5px dashed #a3bc9b!important;border-radius:13px}
-.upload-card:hover,.upload-card:focus-within{border-color:#638d24!important;background:#f0f7e9!important}
-.notice,.warning{border-radius:12px}
-.top-label,.secure{border-radius:10px;background:#eff5e7;color:#4b682c;border:1px solid #d5e6c5}
-.page-footer,footer{color:#7b897e}
-a{color:#426c30}
-@media(max-width:700px){.site-header-inner,.header{padding:14px 16px}.identity strong{font-size:13px}.mark,.brand{width:60px!important;height:44px!important}.mark img,.brand img{max-height:44px;max-width:60px}.hero{padding:30px 24px!important;border-radius:17px!important}main,.wrap{padding:18px 14px 46px}.hero:after{display:none}}
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Onboard | Contractor Registration</title><style>
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;--ink:#192923;--muted:#6b7b71;--green:#779c37;--lime:#c3d417;--orange:#f58220;--line:#dbe4da;--surface:#fff;--bg:#f4f6f2;color:var(--ink);background:var(--bg)}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}button,input,textarea,select{font:inherit}a{color:inherit}button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.brandline{display:flex;gap:13px;align-items:center;text-decoration:none}.brandline img{width:98px;height:57px;object-fit:contain}.brandline b{display:block;font-size:13px;letter-spacing:.1em}.brandline small{display:block;margin-top:3px;font-size:10px;letter-spacing:.18em;color:#809080}
+.pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-size:12px;font-weight:800;color:#3e6b30;background:#ebf2e4;padding:9px 13px}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;border:none;background:var(--lime);color:#202e1e;border-radius:12px;min-height:50px;padding:13px 22px;font-size:14px;font-weight:850}
+.action:hover{background:#d4e13c}.action.alt{background:#eff3e9;border:1px solid var(--line);color:#35543c}.action.alt:hover{background:#e2ecdc}
+.panel{border:1px solid var(--line);border-radius:20px;background:#fff;padding:27px;box-shadow:0 10px 32px #23422a09}
+h1,h2,h3,p{margin-top:0}h1{font-size:clamp(32px,4vw,53px);line-height:1.1;letter-spacing:-.05em}h2{font-size:21px;letter-spacing:-.03em}h3{font-size:16px}p{line-height:1.65;color:#5c7062}
+input:not([type=checkbox]),textarea,select{width:100%;padding:12px 14px;border:1px solid #cbdacb;border-radius:10px;background:#fcfdfb;color:#1d3324;min-height:46px}
+label{display:grid;gap:8px;margin:15px 0;font-size:13px;font-weight:700;color:#344b3a}label small{font-weight:400}
+.notice{border-left:4px solid #daa04d;background:#fff9eb;padding:14px 17px;border-radius:9px;color:#735821;font-size:13px;line-height:1.6}
+footer{font-size:12px;text-align:center;color:#88968c;padding:22px}
+[hidden]{display:none!important}
+@media(max-width:650px){.brandline img{width:65px;height:42px}.brandline small{font-size:9px}.panel{padding:21px}}
+</style><style>
+.reg-head{background:#fff;border-bottom:1px solid var(--line)}.reg-head>div{max-width:1220px;margin:auto;padding:14px 25px;display:flex;justify-content:space-between;align-items:center;gap:15px}.reg-head a.back{font-size:13px;font-weight:800;text-decoration:none;color:#49674b}
+.reg-shell{max-width:1220px;margin:30px auto 60px;padding:0 24px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:28px;align-items:start}
+.reg-aside{position:sticky;top:24px}.reg-aside h2{font-size:19px;margin:15px 0}.reg-aside>p{font-size:13px}.wizard-tabs{display:grid;gap:7px;margin:25px 0}.wizard-tab{display:flex;align-items:center;gap:10px;border:none;border-radius:12px;background:transparent;padding:13px;text-align:left;color:#718276;font-size:13px;font-weight:750}.wizard-tab span{width:29px;height:29px;border:1px solid #cdddc9;border-radius:50%;display:grid;place-items:center;font-size:12px}.wizard-tab.current{background:#e9f1e2;color:#355b30}.wizard-tab.current span,.wizard-tab.done span{background:#638d24;color:white;border-color:#638d24}
+.reg-main{min-width:0}.reg-hero{padding:0 0 24px;border-bottom:1px solid var(--line)}.eyebrow{font-size:11px;font-weight:850;letter-spacing:.13em;color:#6c9038}.reg-hero h1{font-size:clamp(28px,3vw,39px);margin:10px 0}.reg-hero p{font-size:14px}
+#invitation{padding:14px 18px;margin:18px 0;background:#e9f3e3;border:1px solid #d7e7d2;border-radius:11px}#invitation h2{font-size:15px;margin-bottom:5px}#invitation p{margin:3px 0;font-size:12px}
+.form-panel{margin-top:20px;background:#fff;border:1px solid var(--line);padding:30px;border-radius:20px;box-shadow:0 16px 50px #23422a09}.wizard-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:22px}.wizard-heading h2{margin:0;font-size:21px}.wizard-heading small{color:#65815d;font-size:12px;font-weight:800}
+.form-section{margin:0}.section-head{display:flex;gap:13px;align-items:center;margin-bottom:18px}.section-num{display:grid;place-items:center;width:34px;height:34px;min-width:34px;background:#ebf4dc;color:#426b31;font-weight:850;border-radius:10px}.section-head h2{font-size:18px;margin:0}.section-head p{font-size:12px;margin:4px 0 0}.cols,.upload-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.documents{border:0;padding:0;margin:0}.documents legend{font-size:20px;font-weight:850}.muted,.field-help{font-size:12px;color:var(--muted)}
+.upload-card{border:2px dashed #bdd2b5;border-radius:13px;background:#f7faf4;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0}.upload-card strong{font-size:14px}.upload-card small{font-size:12px;color:#708271;font-weight:400}.upload-card input{max-width:100%;font-size:12px}
+.wizard-controls{display:flex;justify-content:space-between;gap:12px;margin-top:23px;border-top:1px solid var(--line);padding-top:21px}
+.acknowledge{display:flex;gap:12px;align-items:flex-start;background:#f3f7ed;border-radius:11px;padding:16px;font-size:13px;line-height:1.65}.acknowledge input{width:18px;height:18px;flex:none;margin-top:3px}
+.submit-row{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:18px}.submit-row small{font-size:12px;color:var(--muted);max-width:280px}
+#response:not(:empty){margin-top:20px;background:#e7f5e0;padding:20px;border-radius:13px;font-weight:750}
+.visually-hidden{position:absolute;left:-9999px}.notice{margin-top:22px}
+@media(max-width:850px){.reg-shell{grid-template-columns:1fr}.reg-aside{position:static}.wizard-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.wizard-tab{flex-direction:column;align-items:center;text-align:center;font-size:11px;padding:8px}.reg-aside>p{display:none}}@media(max-width:560px){.cols,.upload-grid{grid-template-columns:1fr}.form-panel{padding:19px}.reg-shell{padding:0 13px}.reg-head>div{padding:12px}.submit-row{flex-direction:column;align-items:stretch}.submit-row button{width:100%}}
 </style></head><body>
-<header class="site-header"><div class="site-header-inner">
-<div class="identity"><div class="brand"><img src="data:image/png;base64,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" alt="Onboard Corrugated official logo"></div><div><strong>ONBOARD CORRUGATED</strong><span>Contractor documentation portal</span></div></div><span class="secure">Contractor submission</span>
-</div></header>
-<div class="wrap">
-<section class="hero"><p class="eyebrow">Contractor Gateway / Pre-arrival</p><h1>Contractor registration.</h1><p>Tell us about your planned work and submit the necessary paperwork for review before arriving on site.</p></section>
-<div class="steps" aria-label="Three steps"><span class="step-chip"><b>1</b> Work details</span><span class="step-chip"><b>2</b> Contact information</span><span class="step-chip"><b>3</b> Upload & submit</span></div>
-<section class="card" id="invitation" aria-live="polite"><h2>Checking invitation…</h2></section>
-<div class="notice"><strong>Please note:</strong> Sending your documents does not authorise site entry or work. Onboard must review the information, complete the site induction and authorise any permits required.</div>
-<form id="submission" class="card" hidden>
+<header class="reg-head"><div><a class="brandline" href="/" aria-label="Onboard contractor portal homepage"><img src="data:image/png;base64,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" alt="Onboard Corrugated official logo"><span><b>ONBOARD</b><small>CONTRACTOR GATEWAY</small></span></a><a href="/" class="back">← Back to welcome</a></div></header>
+<div class="reg-shell"><aside class="reg-aside"><span class="pill">● Contractor registration</span><h2>Before your visit</h2><p>Complete each stage to send your company's information and safety paperwork to Onboard.</p><nav class="wizard-tabs" aria-label="Registration progress"><div class="wizard-tab current"><span>1</span> Company &amp; work</div><div class="wizard-tab"><span>2</span> Contact details</div><div class="wizard-tab"><span>3</span> Work information</div><div class="wizard-tab"><span>4</span> Documents</div></nav><p style="font-size:12px">Site access requires separate approval, induction and applicable permits.</p></aside>
+<main class="reg-main"><section class="reg-hero"><span class="eyebrow">CONTRACTOR GATEWAY / PRE-ARRIVAL</span><h1>Contractor registration.</h1><p>Complete the stages below and submit your information for Onboard's review.</p></section>
+<section id="invitation" aria-live="polite"><h2>Checking invitation…</h2></section>
+<form id="submission" class="form-panel" hidden><div class="wizard-heading"><h2 id="wizard-title">Your details</h2><small id="wizard-step">Step 1 of 4</small></div>
 <section id="self-registration-fields" class="form-section" hidden>
 <div class="section-head"><div class="section-num">1</div><div><h2>Company and planned work</h2><p>Tell Onboard which business you represent and what you'll be doing on site.</p></div></div>
 <label>Company name *<input id="company" name="company" maxlength="140" placeholder="e.g. ABC Engineering Ltd" autocomplete="organization"></label>
@@ -133,13 +64,13 @@ a{color:#426c30}
 <label class="upload-card"><strong>Competence certificates</strong><small>Training, equipment licences and trade qualifications</small><input class="document-upload" data-category="Competence" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
 <label class="upload-card"><strong>Other supporting files</strong><small>Additional evidence relevant to your planned work</small><input class="document-upload" data-category="Other" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
 </div></fieldset></div>
-<div class="visually-hidden" aria-hidden="true"><label>Website (leave empty)<input id="company-website" type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+<div id="finish-block" hidden><div class="visually-hidden" aria-hidden="true"><label>Website (leave empty)<input id="company-website" type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 <label class="acknowledge"><input id="acknowledge" type="checkbox" required> I confirm the information submitted is accurate, and I understand that submitting it does not grant permission to access site or begin work.</label>
 <div class="submit-row"><small>Please check your details and attachments before submitting. This invitation can only be used once.</small><button type="submit" id="submit">Submit documents to Onboard</button></div>
-</form>
-<p id="response" role="status" aria-live="polite"></p>
-<p class="page-footer">Onboard Corrugated · Contractor safety documentation</p>
-</div>
+</div></form>
+<div id="wizard-controls" class="wizard-controls"><button class="action alt" type="button" id="wizard-back">← Previous</button><button class="action" type="button" id="wizard-next">Continue →</button></div>
+<div class="notice"><strong>Before you submit:</strong> Sending documents is not site authorisation. You must receive the appropriate site induction and approval before work can begin.</div>
+<p id="response" role="status" aria-live="polite"></p></main></div><footer>Onboard Corrugated · Safety documentation</footer>
 <script>
 'use strict';
 const invitation=document.getElementById('invitation'),form=document.getElementById('submission'),response=document.getElementById('response');
@@ -185,4 +116,28 @@ form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';c
   response.textContent=result.message;form.hidden=true;invitation.hidden=true;window.scrollTo?.({top:0,behavior:'smooth'});
  }catch(error){response.textContent=error.message;submit.disabled=false}
 };
+
+
+const wizardSections=Array.from(form.querySelectorAll('.form-section'));
+const wizardControls=document.getElementById('wizard-controls');
+const wizardBack=document.getElementById('wizard-back');
+const wizardNext=document.getElementById('wizard-next');
+const wizardTitle=document.getElementById('wizard-title');
+const wizardStep=document.getElementById('wizard-step');
+let wizardIndex=0;
+function applyWizard(){
+ const available=wizardSections.filter(s=>!s.hidden);
+ if(wizardIndex>=available.length)wizardIndex=available.length-1;
+ available.forEach((section,i)=>section.hidden=i!==wizardIndex);
+ wizardBack.hidden=wizardIndex===0;
+ wizardNext.hidden=wizardIndex===available.length-1;
+ document.getElementById('finish-block').hidden=wizardIndex!==available.length-1;
+ wizardTitle.textContent=(available[wizardIndex]?.querySelector('h2')?.textContent||available[wizardIndex]?.querySelector('legend')?.textContent||'Review documents');
+ wizardStep.textContent='Step '+(wizardIndex+1)+' of '+available.length;
+ document.querySelectorAll('.wizard-tab').forEach((tab,i)=>{tab.classList.toggle('current',i===wizardIndex);tab.classList.toggle('done',i<wizardIndex);tab.hidden=i>=available.length;tab.setAttribute('aria-current',i===wizardIndex?'step':'false')});
+}
+wizardBack.addEventListener('click',()=>{wizardIndex=Math.max(0,wizardIndex-1);applyWizard();window.scrollTo({top:120,behavior:'smooth'})});
+wizardNext.addEventListener('click',()=>{const available=wizardSections.filter(s=>!s.hidden);const fields=Array.from(available[wizardIndex].querySelectorAll('input,textarea,select'));const invalid=fields.find(x=>!x.checkValidity());if(invalid){invalid.reportValidity();return;}wizardIndex=Math.min(wizardIndex+1,available.length-1);applyWizard();window.scrollTo({top:120,behavior:'smooth'})});
+setTimeout(applyWizard,0);
+form.addEventListener('submit',e=>{const available=wizardSections.filter(s=>!s.hidden);for(let i=0;i<available.length;i++){const invalid=Array.from(available[i].querySelectorAll('input,textarea,select')).find(el=>!el.checkValidity());if(invalid){wizardIndex=i;applyWizard();invalid.reportValidity();e.preventDefault();e.stopImmediatePropagation();return}}},true);
 </script></body></html>
