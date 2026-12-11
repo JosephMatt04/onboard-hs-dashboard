@@ -109,3 +109,32 @@ test('hosted portal has invitation landing page and a key-protected administrato
   assert.equal(authorized.status,200);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('light Onboard portal design works across welcome, administrator and contractor pages',async()=>{
+ const vm=require('node:vm');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-design-'));
+ const key='d'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'data.json')});
+ const {server,base}=await run(portal);
+ try{
+  const inviteResult=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example Engineer',work:'Machine servicing'})});
+  const {token}=await inviteResult.json();
+  for(const [route,labels] of [
+   ['/', ['Making contractor paperwork simpler.','Open my submission form','Three simple steps']],
+   ['/admin', ['Manage contractor invitations','Check administrator access','Generate contractor invitation','Download submissions for review']],
+   ['/invite/'+token, ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']]
+  ]){
+   const response=await fetch(base+route);assert.equal(response.status,200,route);
+   const text=await response.text();
+   assert.match(text,/background:#f5f9f3/,'Light page background: '+route);
+   assert.match(text,/@media\(max-width:/,'Responsive layout: '+route);
+   for(const label of labels)assert.ok(text.includes(label),'Missing '+label+' on '+route);
+   const js=text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+   assert.ok(js,'Missing page behaviour '+route);
+   assert.doesNotThrow(()=>new vm.Script(js),'Client JavaScript syntax '+route);
+   assert.ok(response.headers.get('content-security-policy')?.includes('frame-ancestors'),'CSP retained');
+  }
+  const form=await (await fetch(base+'/invite/'+token)).text();
+  for(const category of ['RAMS','Insurance','Competence','Other'])assert.ok(form.includes('data-category="'+category+'"'));
+  assert.ok(form.includes('id="acknowledge"'));
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});

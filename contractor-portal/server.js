@@ -50,8 +50,8 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
    const method=req.method;
    if(url.pathname==='/health'&&method==='GET')return send(res,200,{ok:true});
    if(method==='GET'&&url.pathname==='/'){
-    const html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Onboard Contractor Portal</title></head><body style="font:16px Segoe UI,Arial,sans-serif;background:#15231b;color:#eef8e9;max-width:680px;margin:10vh auto;padding:30px"><h1>Onboard Corrugated — Contractor Portal</h1><p>Welcome to our contractor document submission portal. For privacy and security, please use the individual invitation link issued by your Onboard site contact.</p><p>If your invitation has expired, contact your Onboard representative to request another.</p><hr style="border:1px solid #3a5a40"><p><a style="color:#b9e571" href="/admin">Onboard administrator access</a></p></body></html>';
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"});
+    const html=fs.readFileSync(path.join(__dirname,'public','home.html'),'utf8');
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
     return res.end(html);
    }
    if(method==='GET'&&url.pathname==='/admin'){

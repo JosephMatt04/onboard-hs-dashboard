@@ -1,42 +1,108 @@
 <!doctype html>
-<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
-<title>Onboard | Contractor Portal Administration</title>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Onboard Corrugated | Contractor Portal Administration</title>
 <style>
-:root{font-family:Segoe UI,Arial,sans-serif;background:#121c17;color:#e8f4e9}*{box-sizing:border-box}body{margin:0}main{max-width:850px;padding:30px 20px;margin:0 auto}
-header{display:flex;gap:14px;align-items:center;margin-bottom:24px}.mark{display:grid;place-items:center;background:#b7dc4a;color:#162015;font-weight:900;border-radius:10px;width:52px;height:52px}
-h1{font-size:29px;margin:5px 0 10px}h2{font-size:19px;margin:0 0 10px}p{line-height:1.55}small,.muted{color:#b8c9bc}
-section{background:#203027;border:1px solid #445b48;border-radius:13px;padding:20px;margin:15px 0}
-label{display:grid;gap:7px;margin:13px 0;font-size:13px;font-weight:650}
-input,textarea{width:100%;background:#132319;color:#eef6ef;border:1px solid #627662;border-radius:8px;padding:12px;font:inherit}
-input:focus,textarea:focus{outline:2px solid #b7dc4a}
-button{cursor:pointer;background:#b7dc4a;border:0;border-radius:8px;color:#1a271a;font-weight:800;padding:11px 16px;font-size:14px}
-button.secondary{background:#344a38;color:#e6f4e7;border:1px solid #597663}
-button:disabled{opacity:.6;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap}
-#status{min-height:18px;font-weight:650;color:#d9f5a8;white-space:pre-wrap}
-.result{background:#15231b;border:1px solid #63805e;border-radius:9px;padding:15px;overflow-wrap:anywhere}
-.error{color:#ffc0a2!important}.warning{border-left:3px solid #e9ac6b;padding:10px 14px;background:#3a3126}
-a{color:#c7ec86}.tag{font-size:11px;color:#b8ea6a;letter-spacing:1.4px}
-</style></head><body><main>
-<header><div class="mark">OC</div><div><strong>ONBOARD CORRUGATED</strong><div class="muted">Contractor Gateway · Administrator</div></div></header>
-<h1>Contractor invitations</h1><p class="muted">Create a secure, expiring link for each contractor, then copy it into Contractor Gateway → QR Upload in your H&S Dashboard.</p>
-<p class="warning">Restricted to Onboard administrators. Do not share your administrator key, full invitation links or exported contractor documents with unauthorised people. Each invitation permits one submission.</p>
-<section><h2>1. Authorise</h2><label>Portal administrator key <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the administrator key from Railway Variables"></label>
-<div class="actions"><button class="secondary" id="check" type="button">Check administrator access</button><button class="secondary" id="clear" type="button">Clear key</button></div>
-<p class="muted">Your key is held only in this browser tab while it is open. It is not saved to local storage or cookies.</p></section>
-<section><h2>2. Create contractor link</h2><form id="invite">
-<label>Contractor company <input name="company" maxlength="140" required placeholder="e.g. ABC Maintenance Ltd"></label>
-<label>Planned work <textarea name="work" maxlength="500" required rows="3" placeholder="e.g. BHS corrugator servicing"></textarea></label>
-<label>Invitation expires after <select id="days" name="days" style="background:#132319;color:white;border:1px solid #627662;padding:12px;border-radius:8px"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
-<button id="create" type="submit">Generate contractor invitation</button></form>
-<div id="result" class="result" hidden><strong>Invitation created — share securely</strong>
-<p id="link" style="overflow-wrap:anywhere"></p><p id="expiration" class="muted"></p>
-<div class="actions"><button id="copy" type="button">Copy contractor link</button><button id="open" type="button" class="secondary">Test opening form</button></div>
-<p class="muted">Paste this exact link into the Contractor Gateway record's QR Upload window. It is shown here only once; creating another link replaces nothing until the earlier one expires or is revoked.</p></div></section>
-<section><h2>3. Review incoming submissions</h2>
-<p>Download the private submissions file and import it into <strong>H&S Dashboard → Contractor Gateway → Import contractor submissions</strong>. Review documentation before granting site access.</p>
-<button id="export" class="secondary" type="button">Download submissions for review</button>
-<p class="muted">Treat the exported JSON as confidential: it contains contractor contact information and uploaded documents.</p></section>
-<p id="status" role="status"></p></main>
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#18352a;background:#f5f9f3;font-size:16px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 92% 2%,#e5f3d7 0,transparent 32%),#f5f9f3}
+button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #83bb45;outline-offset:2px}
+.site-header{background:#fff;border-bottom:1px solid #dfe9dc}
+.site-header-inner{max-width:1080px;padding:16px 25px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.identity{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;background:#b9e164;color:#1c3826;font-weight:900;font-size:19px;border-radius:13px;width:48px;height:48px;box-shadow:0 4px 15px #6b9e3b20}
+.identity strong{display:block;letter-spacing:.035em;font-size:13px}.identity span{display:block;color:#62806e;font-size:12px;margin-top:2px}
+.top-label{font-size:12px;border:1px solid #cae1c8;background:#eef8e9;padding:9px 13px;color:#286440;font-weight:750;border-radius:99px}
+main{max-width:1080px;padding:30px 25px 75px;margin:auto}
+.eyebrow{color:#2a8045;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;margin:0 0 10px}
+.hero{border:1px solid #d6e8c8;background:linear-gradient(115deg,#eaf7dd 0%,#f8fdf2 65%,#fff 100%);border-radius:22px;padding:30px 34px;margin-bottom:20px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;width:235px;height:235px;border:36px solid #b8dc902b;border-radius:50%;right:-90px;top:-100px;pointer-events:none}
+.hero h1{font-size:clamp(26px,3vw,37px);line-height:1.18;letter-spacing:-.035em;margin:0 0 11px;color:#193e2a}
+.hero p:last-child{max-width:670px;margin:0;font-size:15px;color:#496853;line-height:1.65}
+.steps{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0 25px}
+.step-chip{display:flex;gap:9px;align-items:center;color:#547260;background:#fff;border:1px solid #dbe9d8;padding:9px 13px;border-radius:99px;font-size:12px;font-weight:750}
+.step-chip b{background:#e5f5d3;color:#2b6539;width:23px;height:23px;border-radius:50%;display:grid;place-items:center}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,.82fr);align-items:start;gap:18px}
+.stack{display:grid;gap:18px}
+.panel{background:#fff;border:1px solid #deeadc;box-shadow:0 8px 28px #1c4c2710;border-radius:18px;padding:25px;min-width:0}
+.panel h2{font-size:19px;letter-spacing:-.02em;margin:0 0 7px;color:#1d402d}
+.panel p{color:#5b7663;line-height:1.6;font-size:14px}
+.panel-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:17px}
+.number{display:grid;place-items:center;min-width:36px;width:36px;height:36px;border-radius:11px;background:#e6f6d5;color:#2e723d;font-weight:900}
+.panel-heading p{margin:0}
+label{display:grid;gap:7px;margin:15px 0;font-size:13px;font-weight:750;color:#314e39}
+input,textarea,select{width:100%;padding:12px 14px;background:#fcfefd;color:#1b3327;border:1.5px solid #cadaCE;border-radius:10px;min-height:48px}
+input::placeholder,textarea::placeholder{color:#849a89}textarea{min-height:98px;resize:vertical;line-height:1.5}
+button{border:none;border-radius:10px;background:#8dc442;color:#163524;font-weight:800;padding:13px 18px;min-height:46px;transition:background .15s,transform .15s}
+button:hover{background:#aedb65}button:active{transform:scale(.99)}
+button.secondary{background:#f1f7ef;color:#255d3b;border:1px solid #c5dfbe}button.secondary:hover{background:#e4f2de}
+button:disabled{opacity:.6;cursor:wait}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.helper,.muted{color:#69806f!important;font-size:12px!important}
+.helper{margin:11px 0 0!important}
+.field-note{display:block;font-size:12px;color:#6e8674;font-weight:450}
+.warning{padding:16px;background:#fff9e9;border:1px solid #f2dba4;border-radius:13px;color:#795d23!important;font-size:13px;line-height:1.55;margin:0}
+.sidebar-card{position:sticky;top:16px}
+.sidebar-card .tip{margin:16px 0 0;padding:12px 13px;background:#f4f9f1;border-radius:10px;border:1px solid #e5f1df;color:#41604a;font-size:13px;line-height:1.55}
+.sidebar-card ul{padding-left:18px;color:#577360;font-size:13px;line-height:1.8}
+.result{margin-top:19px;background:#f3fbeb;border:1px solid #b4d99d;border-radius:13px;padding:19px;overflow-wrap:anywhere}
+.result>strong{color:#285c38;font-size:15px}
+.result p{margin:10px 0;color:#476c4f}
+#link{padding:12px;background:#fff;border:1px dashed #9ac77c;border-radius:8px;color:#245837;font-weight:650;word-break:break-all;user-select:all}
+#status{margin:0 0 17px;min-height:0;font-size:13px;font-weight:700;color:#235f37}
+#status:not(:empty){padding:12px 15px;border-radius:10px;background:#edf9e7;border:1px solid #cce5c5}
+#status.error{color:#a03e25;background:#fff0e9;border-color:#f4c8ba}
+.download-block{background:#f8fbf6;border:1px solid #e1ede0;border-radius:12px;padding:15px}
+hr{border:0;border-top:1px solid #e6eee5;margin:18px 0}
+.page-footer{padding:22px 0 0;color:#8aa18e;font-size:12px;text-align:center}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.sidebar-card{position:static}.hero{padding:26px 24px}.steps{margin:16px 0}}
+@media(max-width:540px){main{padding:17px 13px 48px}.site-header-inner{padding:12px 14px}.top-label{display:none}.hero{border-radius:15px;padding:23px 19px}.panel{padding:19px;border-radius:14px}.actions button{width:100%}.step-chip{font-size:11px;padding:8px 10px}}
+</style></head>
+<body>
+<header class="site-header"><div class="site-header-inner">
+  <div class="identity"><div class="mark" aria-hidden="true">OC</div><div><strong>ONBOARD CORRUGATED</strong><span>Contractor management portal</span></div></div>
+  <span class="top-label">Administrator workspace</span>
+</div></header>
+<main>
+<section class="hero"><p class="eyebrow">Contractor Gateway / Onboard team</p><h1>Manage contractor invitations</h1>
+<p>Create a secure link for each contractor, share it by email or QR code, and download their documents for review — all from one page.</p></section>
+<div class="steps" aria-label="Portal workflow"><span class="step-chip"><b>1</b> Verify access</span><span class="step-chip"><b>2</b> Create invitation</span><span class="step-chip"><b>3</b> Review documents</span></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div class="layout"><div class="stack">
+<section class="panel" aria-labelledby="access-heading">
+ <div class="panel-heading"><div class="number">1</div><div><h2 id="access-heading">Administrator access</h2><p>Enter your private portal key to manage invitations.</p></div></div>
+ <label for="key">Administrator key <span class="field-note">Find it in Railway → contractor-portal → Variables</span><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your administrator key"></label>
+ <div class="actions"><button class="secondary" id="check" type="button">Check administrator access</button><button class="secondary" id="clear" type="button">Clear key</button></div>
+ <p class="helper">The key is used only in this tab and is not saved in your browser storage.</p>
+</section>
+<section class="panel" aria-labelledby="invite-heading">
+ <div class="panel-heading"><div class="number">2</div><div><h2 id="invite-heading">Create a contractor invitation</h2><p>Assign the invitation to a company and the work planned on site.</p></div></div>
+ <form id="invite">
+ <label>Contractor company <input name="company" maxlength="140" required placeholder="e.g. ABC Maintenance Ltd" autocomplete="organization"></label>
+ <label>Work being undertaken <textarea name="work" maxlength="500" required rows="3" placeholder="e.g. BHS corrugator servicing and planned maintenance"></textarea></label>
+ <label>Invitation expires after <select id="days" name="days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+ <button id="create" type="submit">Generate contractor invitation</button>
+ </form>
+ <div id="result" class="result" hidden aria-live="polite"><strong>✓ Invitation created — ready to share</strong>
+ <p id="link"></p><p id="expiration" class="muted"></p>
+ <div class="actions"><button id="copy" type="button">Copy contractor link</button><button id="open" type="button" class="secondary">Test opening form</button></div>
+ <p class="helper">Paste the link into your H&S Dashboard contractor record's <strong>QR Upload</strong> window. Links are single-use and are not automatically emailed.</p></div>
+</section>
+<section class="panel" aria-labelledby="review-heading">
+ <div class="panel-heading"><div class="number">3</div><div><h2 id="review-heading">Review contractor submissions</h2><p>Export completed forms and supporting documents into the H&S Dashboard.</p></div></div>
+ <div class="download-block"><p><strong>Where do documents go?</strong> Your downloaded file can be imported using <strong>H&S Dashboard → Contractor Gateway → Import contractor submissions</strong>.</p>
+ <button id="export" type="button" class="secondary">Download submissions for review</button></div>
+ <p class="helper">Exports contain personal information and uploaded RAMS or certificates. Store and transfer them securely.</p>
+</section>
+</div>
+<aside class="panel sidebar-card" aria-label="Guidance">
+ <h2>Before you share a link</h2>
+ <p class="warning"><strong>Administrator access is restricted.</strong> Never send the administrator key or this page to a contractor.</p>
+ <ul><li>One link is for one contractor's submission.</li><li>Set an expiry that suits the work.</li><li>Use <strong>Copy contractor link</strong> to share it privately.</li><li>Contractors cannot view the H&S Dashboard.</li></ul>
+ <hr>
+ <div class="tip"><strong>Work authorisation remains separate.</strong> RAMS and uploaded documents must be checked by Onboard before any contractor starts work.</div>
+</aside></div>
+<p class="page-footer">Onboard Corrugated · Contractor pre-arrival control</p>
+</main>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);let latestLink='';
