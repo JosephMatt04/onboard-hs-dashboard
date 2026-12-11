@@ -100,6 +100,7 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
      const company=invite.company;
      const contactName=clean(input.contactName,140),email=clean(input.email,180),phone=clean(input.phone,70);
      if(!contactName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,400,{error:'Contact name and valid email are required'});
+     if(input.declarationAccepted!==true)return send(res,400,{error:'Confirm the declaration before submitting'});
      const documents=Array.isArray(input.documents)?input.documents:[];
      if(documents.length>8)return send(res,400,{error:'Maximum eight documents'});
      let totalFileBytes=0;const savedDocs=[];
@@ -109,14 +110,18 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
       const bytes=Buffer.from(d.data.split(',')[1],'base64');
       if(!bytes.length||bytes.length>5*1024*1024)return send(res,400,{error:'Each document must be at most 5 MB'});
       totalFileBytes+=bytes.length;if(totalFileBytes>8*1024*1024)return send(res,400,{error:'Combined documents must not exceed 8 MB'});
-      savedDocs.push({name,data:d.data,size:bytes.length});
+      const category=['RAMS','Insurance','Competence','Other'].includes(d.category)?d.category:'Other';
+      savedDocs.push({name,data:d.data,size:bytes.length,category});
      }
      // Re-check and mark one-time use before returning success. In a single Node worker,
      // the synchronous save prevents two handlers from accepting the same token.
      if(!findInvite(match[1]))return send(res,409,{error:'Invitation already used'});
+     const headcount=String(input.headcount||'').trim();
+     if(headcount&&(!/^\d{1,4}$/.test(headcount)||Number(headcount)<1||Number(headcount)>1000))return send(res,400,{error:'Personnel count must be between 1 and 1000'});
      const submission={id:crypto.randomUUID(),invitationId:invite.id,company,work:invite.work,contactName,email,phone,
+       companyNumber:clean(input.companyNumber,30),companyAddress:clean(input.companyAddress,500),headcount,
        proposedDates:clean(input.proposedDates,160),ramsReference:clean(input.ramsReference,250),
-       competence:clean(input.competence,2500),notes:clean(input.notes,2500),
+       competence:clean(input.competence,2500),notes:clean(input.notes,2500),declarationAccepted:true,
        submittedAt:new Date(now()).toISOString(),documents:savedDocs};
      db.submissions.push(submission);invite.usedAt=now();save();
      return send(res,201,{ok:true,id:submission.id,message:'Submission received. Onboard will review documents before any site access or work is authorised.'});
