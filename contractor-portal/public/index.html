@@ -58,6 +58,7 @@ button:hover{background:#a8d86b}button:disabled{opacity:.65;cursor:wait}
 #response{color:#235c36;font-weight:750;font-size:14px}
 #response:not(:empty){background:#eef9e9;border:1px solid #c6e5bb;border-radius:12px;padding:16px 18px;margin:20px 0}
 .page-footer{text-align:center;color:#8da28e;font-size:12px;padding-top:14px}
+.visually-hidden{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 @media(max-width:690px){.cols,.upload-grid{grid-template-columns:1fr}.submit-row{align-items:stretch;flex-direction:column}.submit-row button{width:100%}}
 @media(max-width:520px){.site-header-inner{padding:12px 15px}.secure{display:none}.wrap{padding:17px 13px 50px}.hero{padding:23px 19px;border-radius:15px}.card{padding:19px;border-radius:14px}.step-chip{font-size:11px;padding:8px 10px}}
 </style></head><body>
@@ -70,6 +71,11 @@ button:hover{background:#a8d86b}button:disabled{opacity:.65;cursor:wait}
 <section class="card" id="invitation" aria-live="polite"><h2>Checking invitation…</h2></section>
 <div class="notice"><strong>Please note:</strong> Sending your documents does not authorise site entry or work. Onboard must review the information, complete the site induction and authorise any permits required.</div>
 <form id="submission" class="card" hidden>
+<section id="self-registration-fields" class="form-section" hidden>
+<div class="section-head"><div class="section-num">1</div><div><h2>Company and planned work</h2><p>Tell Onboard which business you represent and what you'll be doing on site.</p></div></div>
+<label>Company name *<input id="company" name="company" maxlength="140" placeholder="e.g. ABC Engineering Ltd" autocomplete="organization"></label>
+<label>Work being undertaken *<textarea id="work" name="work" maxlength="500" rows="3" placeholder="Describe your planned maintenance, repairs or other site activities"></textarea></label>
+</section>
 <div class="form-section">
 <div class="section-head"><div class="section-num">2</div><div><h2>Your contact details</h2><p>We’ll use these details if we need clarification before your visit.</p></div></div>
 <div class="cols">
@@ -93,6 +99,7 @@ button:hover{background:#a8d86b}button:disabled{opacity:.65;cursor:wait}
 <label class="upload-card"><strong>Competence certificates</strong><small>Training, equipment licences and trade qualifications</small><input class="document-upload" data-category="Competence" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
 <label class="upload-card"><strong>Other supporting files</strong><small>Additional evidence relevant to your planned work</small><input class="document-upload" data-category="Other" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
 </div></fieldset></div>
+<div class="visually-hidden" aria-hidden="true"><label>Website (leave empty)<input id="company-website" type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
 <label class="acknowledge"><input id="acknowledge" type="checkbox" required> I confirm the information submitted is accurate, and I understand that submitting it does not grant permission to access site or begin work.</label>
 <div class="submit-row"><small>Please check your details and attachments before submitting. This invitation can only be used once.</small><button type="submit" id="submit">Submit documents to Onboard</button></div>
 </form>
@@ -102,10 +109,25 @@ button:hover{background:#a8d86b}button:disabled{opacity:.65;cursor:wait}
 <script>
 'use strict';
 const invitation=document.getElementById('invitation'),form=document.getElementById('submission'),response=document.getElementById('response');
+const publicRegistration=location.pathname==='/register';
 const token=location.pathname.match(/^\/invite\/([a-f0-9]{64})$/)?.[1];
-const api='/api/invite/'+token;
+const api=publicRegistration?'/api/register':'/api/invite/'+token;
 async function checkedFetch(url,options){const res=await fetch(url,options);const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data}
 (async()=>{try{
+ if(publicRegistration){
+  document.querySelector('h1').textContent='Register your company and upload documents';
+  document.querySelector('.hero p:last-child').textContent='No invitation needed. Complete your company details and attach the paperwork for the work you plan to undertake at Onboard Corrugated.';
+  const fields=document.getElementById('self-registration-fields');
+  fields.hidden=false;
+  document.getElementById('company').required=true;
+  document.getElementById('work').required=true;
+  invitation.replaceChildren();
+  const heading=document.createElement('h2');heading.textContent='Contractor self-registration';
+  const desc=document.createElement('p');desc.textContent='Use this same portal whenever you need to submit company details or new documents. Submissions will be reviewed by Onboard before work is authorised.';
+  invitation.append(heading,desc);
+  form.hidden=false;
+  return;
+ }
  if(!token)throw Error('Invalid invitation link');
  const details=await checkedFetch(api);
  invitation.replaceChildren();
@@ -123,9 +145,10 @@ form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';c
   for(const item of files){const file=item.file;if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
   const payload=Object.fromEntries(new FormData(form).entries());
   payload.acknowledged=document.getElementById('acknowledge').checked;
+  if(publicRegistration)payload.website=document.getElementById('company-website').value;
   payload.documents=await Promise.all(files.map(async ({file,category})=>({...await readDocument(file),category})));
   const result=await checkedFetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  response.textContent=result.message;form.hidden=true;
+  response.textContent=result.message;form.hidden=true;invitation.hidden=true;window.scrollTo?.({top:0,behavior:'smooth'});
  }catch(error){response.textContent=error.message;submit.disabled=false}
 };
 </script></body></html>
