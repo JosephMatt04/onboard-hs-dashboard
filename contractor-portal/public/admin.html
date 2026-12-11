@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Onboard | Contractor Portal Administration</title>
+<style>
+:root{font-family:Segoe UI,Arial,sans-serif;background:#121c17;color:#e8f4e9}*{box-sizing:border-box}body{margin:0}main{max-width:850px;padding:30px 20px;margin:0 auto}
+header{display:flex;gap:14px;align-items:center;margin-bottom:24px}.mark{display:grid;place-items:center;background:#b7dc4a;color:#162015;font-weight:900;border-radius:10px;width:52px;height:52px}
+h1{font-size:29px;margin:5px 0 10px}h2{font-size:19px;margin:0 0 10px}p{line-height:1.55}small,.muted{color:#b8c9bc}
+section{background:#203027;border:1px solid #445b48;border-radius:13px;padding:20px;margin:15px 0}
+label{display:grid;gap:7px;margin:13px 0;font-size:13px;font-weight:650}
+input,textarea{width:100%;background:#132319;color:#eef6ef;border:1px solid #627662;border-radius:8px;padding:12px;font:inherit}
+input:focus,textarea:focus{outline:2px solid #b7dc4a}
+button{cursor:pointer;background:#b7dc4a;border:0;border-radius:8px;color:#1a271a;font-weight:800;padding:11px 16px;font-size:14px}
+button.secondary{background:#344a38;color:#e6f4e7;border:1px solid #597663}
+button:disabled{opacity:.6;cursor:not-allowed}.actions{display:flex;gap:9px;flex-wrap:wrap}
+#status{min-height:18px;font-weight:650;color:#d9f5a8;white-space:pre-wrap}
+.result{background:#15231b;border:1px solid #63805e;border-radius:9px;padding:15px;overflow-wrap:anywhere}
+.error{color:#ffc0a2!important}.warning{border-left:3px solid #e9ac6b;padding:10px 14px;background:#3a3126}
+a{color:#c7ec86}.tag{font-size:11px;color:#b8ea6a;letter-spacing:1.4px}
+</style></head><body><main>
+<header><div class="mark">OC</div><div><strong>ONBOARD CORRUGATED</strong><div class="muted">Contractor Gateway · Administrator</div></div></header>
+<h1>Contractor invitations</h1><p class="muted">Create a secure, expiring link for each contractor, then copy it into Contractor Gateway → QR Upload in your H&S Dashboard.</p>
+<p class="warning">Restricted to Onboard administrators. Do not share your administrator key, full invitation links or exported contractor documents with unauthorised people. Each invitation permits one submission.</p>
+<section><h2>1. Authorise</h2><label>Portal administrator key <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the administrator key from Railway Variables"></label>
+<div class="actions"><button class="secondary" id="check" type="button">Check administrator access</button><button class="secondary" id="clear" type="button">Clear key</button></div>
+<p class="muted">Your key is held only in this browser tab while it is open. It is not saved to local storage or cookies.</p></section>
+<section><h2>2. Create contractor link</h2><form id="invite">
+<label>Contractor company <input name="company" maxlength="140" required placeholder="e.g. ABC Maintenance Ltd"></label>
+<label>Planned work <textarea name="work" maxlength="500" required rows="3" placeholder="e.g. BHS corrugator servicing"></textarea></label>
+<label>Invitation expires after <select id="days" name="days" style="background:#132319;color:white;border:1px solid #627662;padding:12px;border-radius:8px"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+<button id="create" type="submit">Generate contractor invitation</button></form>
+<div id="result" class="result" hidden><strong>Invitation created — share securely</strong>
+<p id="link" style="overflow-wrap:anywhere"></p><p id="expiration" class="muted"></p>
+<div class="actions"><button id="copy" type="button">Copy contractor link</button><button id="open" type="button" class="secondary">Test opening form</button></div>
+<p class="muted">Paste this exact link into the Contractor Gateway record's QR Upload window. It is shown here only once; creating another link replaces nothing until the earlier one expires or is revoked.</p></div></section>
+<section><h2>3. Review incoming submissions</h2>
+<p>Download the private submissions file and import it into <strong>H&S Dashboard → Contractor Gateway → Import contractor submissions</strong>. Review documentation before granting site access.</p>
+<button id="export" class="secondary" type="button">Download submissions for review</button>
+<p class="muted">Treat the exported JSON as confidential: it contains contractor contact information and uploaded documents.</p></section>
+<p id="status" role="status"></p></main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);let latestLink='';
+function status(message,error=false){const el=byId('status');el.textContent=message;el.classList.toggle('error',error)}
+async function admin(endpoint,{method='GET',body}={}){
+ const key=byId('key').value.trim();
+ if(key.length<32)throw Error('Enter your portal administrator key from Railway Variables.');
+ const res=await fetch('/api/admin/'+endpoint,{method,cache:'no-store',headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const data=await res.json();if(!res.ok)throw Error(data.error||'Admin request failed');return data;
+}
+byId('check').onclick=async()=>{try{const r=await admin('invites');status('Administrator access confirmed. '+r.invites.length+' invitation records found.')}catch(e){status(e.message,true)}};
+byId('clear').onclick=()=>{byId('key').value='';latestLink='';byId('result').hidden=true;status('Administrator key cleared.')};
+byId('invite').onsubmit=async e=>{e.preventDefault();byId('create').disabled=true;try{
+ const payload=Object.fromEntries(new FormData(e.target).entries());payload.days=Number(payload.days);
+ const r=await admin('invites',{method:'POST',body:payload});
+ latestLink=location.origin+'/invite/'+r.token;byId('link').textContent=latestLink;byId('expiration').textContent='Expires: '+new Date(r.expiresAt).toLocaleString('en-GB');
+ byId('result').hidden=false;status('Invitation created for '+payload.company+'.');
+ }catch(e){status(e.message,true)}finally{byId('create').disabled=false}};
+byId('copy').onclick=async()=>{if(!latestLink)return;try{await navigator.clipboard.writeText(latestLink);status('Contractor invitation copied to clipboard.')}catch(e){status('Copy the link text shown above.',true)}};
+byId('open').onclick=()=>{if(latestLink)window.open(latestLink,'_blank','noopener,noreferrer')};
+byId('export').onclick=async()=>{try{const r=await admin('submissions');const file=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Onboard-Contractor-Submissions-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);status(r.submissions.length+' submission(s) exported for internal review.')}catch(e){status(e.message,true)}};
+</script></body></html>

@@ -84,3 +84,28 @@ test('administrator can issue shareable HTTPS links and export submissions witho
   await assert.rejects(adminCommand(['invite','ABC','Work'],{...env,CONTRACTOR_PORTAL_URL:'https://example.org'}),/loopback/);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('hosted portal has invitation landing page and a key-protected administrator interface',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-admin-test-'));
+ const key='e'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'data.json')});
+ const {server,base}=await run(portal);
+ try{
+  const home=await fetch(base+'/');
+  assert.equal(home.status,200);
+  assert.ok((await home.text()).includes('individual invitation link'));
+  const adminPage=await fetch(base+'/admin');
+  assert.equal(adminPage.status,200);
+  const html=await adminPage.text();
+  assert.ok(html.includes('Generate contractor invitation'));
+  assert.ok(html.includes('Download submissions for review'));
+  assert.ok(html.includes("navigator.clipboard.writeText"));
+  assert.ok(!html.includes(key),'Admin key must not be injected into HTML');
+  assert.ok(!html.includes('localStorage'),'Secret must not be stored by portal UI');
+  const unauthorized=await fetch(base+'/api/admin/invites');
+  assert.equal(unauthorized.status,401);
+  const wrongKey=await fetch(base+'/api/admin/invites',{headers:{authorization:'Bearer '+ '0'.repeat(64)}});
+  assert.equal(wrongKey.status,401);
+  const authorized=await fetch(base+'/api/admin/invites',{headers:{authorization:'Bearer '+key}});
+  assert.equal(authorized.status,200);
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
