@@ -183,3 +183,50 @@ test('public registration rate limiting and invitation route remain separate',as
   assert.equal(admin.status,200);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('contractor document review queue is protected, audited and survives service restart',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-review-workflow-'));
+ const key='9'.repeat(64),dataFile=path.join(dir,'db.json');
+ const portal=createPortal({adminKey:key,dataFile});
+ const {server,base}=await run(portal);
+ const authorized={authorization:'Bearer '+key};
+ try{
+  const input={company:'Site Maintenance Ltd',work:'Inspect corrugator guarding',contactName:'Test Supervisor',email:'test@example.org',acknowledged:true,documents:[]};
+  const submit=await fetch(base+'/api/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
+  assert.equal(submit.status,201);
+  assert.equal((await fetch(base+'/api/admin/overview')).status,401);
+  const overview=await fetch(base+'/api/admin/overview',{headers:authorized});
+  assert.equal(overview.status,200);
+  const info=await overview.json();
+  assert.equal(info.count,1);
+  assert.equal(info.pending,1);
+  assert.equal(info.submissions[0].company,'Site Maintenance Ltd');
+  assert.equal('documents' in info.submissions[0],false,'List should not include base64 documents');
+  const id=info.submissions[0].id;
+  assert.equal((await fetch(base+'/api/admin/submission/'+id)).status,401);
+  const detail=await fetch(base+'/api/admin/submission/'+id,{headers:authorized});
+  assert.equal(detail.status,200);
+  assert.equal((await detail.json()).submission.company,'Site Maintenance Ltd');
+  const update=(body)=>fetch(base+'/api/admin/review/'+id,{method:'POST',headers:{...authorized,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await update({status:'Documents Checked'})).status,400);
+  assert.equal((await update({status:'Information Requested',reviewedBy:'H&S Officer'})).status,400);
+  assert.equal((await update({status:'Site Authorised',reviewedBy:'H&S Officer'})).status,400);
+  const reviewed=await update({status:'Information Requested',reviewedBy:'H&S Officer',note:'Send updated task-specific RAMS'});
+  assert.equal(reviewed.status,200);
+  const review=(await reviewed.json()).review;
+  assert.equal(review.status,'Information Requested');
+  assert.equal(review.history.length,1);
+  const second=await update({status:'Documents Checked',reviewedBy:'H&S Officer',note:'Revised RAMS received'});
+  assert.equal(second.status,200);
+  assert.equal((await second.json()).review.history.length,2);
+  const saved=JSON.parse(fs.readFileSync(dataFile,'utf8'));
+  assert.equal(saved.submissions[0].review.status,'Documents Checked');
+  const restarted=createPortal({adminKey:key,dataFile});
+  const restartedServer=await run(restarted);
+  try{
+   const latest=await (await fetch(restartedServer.base+'/api/admin/overview',{headers:authorized})).json();
+   assert.equal(latest.checked,1);
+   assert.equal(latest.pending,0);
+  }finally{restartedServer.server.close()}
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
