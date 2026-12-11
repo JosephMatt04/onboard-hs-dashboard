@@ -19,6 +19,10 @@ test('contractors can only view their one-time invitation and submit evidence; n
  try{
   assert.equal((await get('/api/admin/submissions')).status,401);
   assert.equal((await get('/records.json')).status,404);
+  const adminPage=await get('/admin');
+  assert.equal(adminPage.status,200);
+  assert.ok((await adminPage.text()).includes('Contractor Portal Administration'));
+  assert.equal((await get('/api/admin/invites')).status,401);
   assert.equal((await get('/api/invite/'+'f'.repeat(64))).status,404);
   const inviteResp=await get('/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Sample Contractor',work:'Reel stand maintenance',days:7})});
   assert.equal(inviteResp.status,201);
@@ -29,7 +33,7 @@ test('contractors can only view their one-time invitation and submit evidence; n
   assert.ok((await page.text()).includes('Contractor Gateway'));
   const info=await get('/api/invite/'+invite.token);
   assert.equal((await info.json()).company,'Sample Contractor');
-  const submission=await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Contractor',email:'contractor@example.test',ramsReference:'RAMS-01',documents:[]})});
+  const submission=await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Contractor',email:'contractor@example.test',ramsReference:'RAMS-01',declarationAccepted:true,companyNumber:'01234567',companyAddress:'Unit 5, Industrial Estate',headcount:'3',documents:[{name:'RAMS.pdf',category:'RAMS',data:'data:application/pdf;base64,JVBERi0xLjQK'}]})});
   assert.equal(submission.status,201);
   assert.equal((await get('/api/invite/'+invite.token)).status,404);
   assert.equal((await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,404);
@@ -38,8 +42,27 @@ test('contractors can only view their one-time invitation and submit evidence; n
   assert.equal(data.format,'onboard-contractor-portal-v1');
   assert.equal(data.submissions.length,1);
   assert.equal(data.submissions[0].contactName,'A Contractor');
+  assert.equal(data.submissions[0].companyNumber,'01234567');
+  assert.equal(data.submissions[0].headcount,'3');
+  assert.equal(data.submissions[0].documents[0].category,'RAMS');
   assert.ok(!JSON.stringify(data).includes('records.json'));
   assert.ok(!JSON.stringify(data).includes(invite.token));
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('contractor upload requires confirmation and rejects invalid evidence types',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-checks-'));
+ const key='b'.repeat(64);
+ const portal=createPortal({adminKey:key,dataFile:path.join(dir,'records.json')});
+ const {server,base}=await run(portal);
+ try{
+  const request=(path,opts)=>fetch(base+path,opts);
+  const invite=await request('/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example','work':'Site maintenance'})});
+  assert.equal(invite.status,201);
+  const {token}=await invite.json(),url='/api/invite/'+token;
+  const send=body=>request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await send({contactName:'Example',email:'a@example.test',documents:[]})).status,400);
+  assert.equal((await send({contactName:'Example',email:'a@example.test',declarationAccepted:true,documents:[{name:'unsafe.exe',data:'data:text/plain;base64,QQ=='}]})).status,400);
+  assert.equal((await request(url)).status,200);
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('blank administrator key is rejected and public page is not served for unknown tokens',()=>{
