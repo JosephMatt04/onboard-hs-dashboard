@@ -8,7 +8,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:30px}.brand{displa
 h1{font-size:29px;margin:0 0 8px}.muted{color:#c0d0c3;line-height:1.5}.card{background:#1e3024;border:1px solid #436148;padding:23px;border-radius:14px;margin:17px 0}
 label{display:grid;gap:7px;font-size:13px;font-weight:700;margin:14px 0}input,textarea{width:100%;background:#111f17;border:1px solid #5a765f;color:#fff;border-radius:7px;padding:11px;font:inherit}
 textarea{min-height:96px}button{background:#a4d25e;color:#102017;border:0;border-radius:8px;padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer}
-button:disabled{opacity:.6}.notice{background:#3f3524;border:1px solid #907347;border-radius:9px;padding:13px;color:#ffdfa7;line-height:1.5}
+button:disabled{opacity:.6}.ack{display:flex;align-items:flex-start;gap:11px;font-weight:500}.ack input{width:auto;margin-top:5px;flex-shrink:0}.notice{background:#3f3524;border:1px solid #907347;border-radius:9px;padding:13px;color:#ffdfa7;line-height:1.5}
 #response{margin:16px 0;font-weight:700}
 </style></head><body><div class="wrap"><header><div class="brand">OC</div><div><strong>ONBOARD CORRUGATED</strong><div class="muted">Secure contractor pre-arrival submission</div></div></header>
 <h1>Contractor Gateway</h1><p class="muted">Submit your contact information, RAMS and supporting documents before attending site. Your Onboard contact will review the submission.</p>
@@ -18,11 +18,21 @@ button:disabled{opacity:.6}.notice{background:#3f3524;border:1px solid #907347;b
 <label>Lead contractor / contact name *<input name="contactName" maxlength="140" required autocomplete="name"></label>
 <label>Contact email *<input name="email" type="email" maxlength="180" required autocomplete="email"></label>
 <label>Contact telephone<input name="phone" maxlength="70" autocomplete="tel"></label>
+<label>Company registration number (if applicable)<input name="companyNumber" maxlength="30" placeholder="Companies House number"></label>
+<label>Company address<textarea name="companyAddress" maxlength="500" placeholder="Registered or trading address"></textarea></label>
+<label>Estimated number of contractor personnel<input name="headcount" type="number" min="1" max="1000" step="1"></label>
 <label>Proposed work dates<input name="proposedDates" maxlength="160" placeholder="e.g. Monday to Wednesday"></label>
 <label>RAMS reference / revision<input name="ramsReference" maxlength="250"></label>
 <label>Competence, licences and qualifications<textarea name="competence" maxlength="2500"></textarea></label>
 <label>Additional work details / access requirements<textarea name="notes" maxlength="2500"></textarea></label>
-<label>Attach RAMS, insurance or certification (PDF, JPG, PNG; maximum 8 MB combined)<input id="documents" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<h2>Supporting documentation</h2>
+<p class="muted">Upload PDF, JPG or PNG files. Each file must be 5 MB or less, up to 8 files and 8 MB altogether.</p>
+<label>Risk assessments and method statements (RAMS)<input id="rams-files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Public / employers' liability insurance<input id="insurance-files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Training, qualifications and competency certificates<input id="competence-files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Other supporting documents<input id="other-files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label class="ack"><input id="declaration" type="checkbox" name="declaration" required> I confirm the submitted details and documents are accurate to the best of my knowledge. I understand Onboard must review and approve them before site access or work.</label>
+<p class="muted" style="font-size:12px">Personal data and documents will be handled under Onboard's contractor privacy and retention arrangements. Do not upload unrelated personal or medical information.</p>
 <button type="submit" id="submit">Submit to Onboard</button>
 </form><p id="response" role="status"></p>
 </div><script>
@@ -44,11 +54,14 @@ const max=8*1024*1024;
 const readDocument=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Cannot read '+file.name));reader.onload=()=>resolve({name:file.name,data:reader.result});reader.readAsDataURL(file)});
 form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';const submit=document.getElementById('submit');submit.disabled=true;
  try{
-  const files=Array.from(document.getElementById('documents').files);
-  if(files.length>8||files.reduce((sum,file)=>sum+file.size,0)>max)throw Error('Maximum eight documents, 8 MB combined');
-  for(const file of files){if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
-  const payload=Object.fromEntries(new FormData(form).entries());delete payload.documents;
-  payload.documents=await Promise.all(files.map(readDocument));
+  const categories=[['rams-files','RAMS'],['insurance-files','Insurance'],['competence-files','Competence'],['other-files','Other']];
+  const uploads=categories.flatMap(([id,category])=>Array.from(document.getElementById(id).files).map(file=>({file,category})));
+  if(uploads.length>8||uploads.reduce((sum,{file})=>sum+file.size,0)>max)throw Error('Maximum eight documents, 8 MB combined');
+  for(const {file} of uploads){if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
+  const payload=Object.fromEntries(new FormData(form).entries());
+  delete payload.declaration;
+  payload.declarationAccepted=document.getElementById('declaration').checked;
+  payload.documents=await Promise.all(uploads.map(async({file,category})=>({...await readDocument(file),category})));
   const result=await checkedFetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   response.textContent=result.message;form.hidden=true;
  }catch(error){response.textContent=error.message;submit.disabled=false}
