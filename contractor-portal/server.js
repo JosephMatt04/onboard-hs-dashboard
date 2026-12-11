@@ -10,7 +10,7 @@ const MAX_BYTES=12*1024*1024;
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 const clean=(value,max=300)=>String(value??'').trim().slice(0,max);
 const isValidDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value));
-function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile=process.env.CONTRACTOR_PORTAL_DATA||path.join(process.cwd(),'contractor-portal-data.json'),now=()=>Date.now()}={}){
+function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile=process.env.CONTRACTOR_PORTAL_DATA||path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH||process.cwd(),'contractor-portal-data.json'),now=()=>Date.now()}={}){
  if(!adminKey||String(adminKey).length<32)throw Error('Set a random CONTRACTOR_PORTAL_ADMIN_KEY (at least 32 characters) before starting');
  let db={invites:[],submissions:[]};
  try{db=JSON.parse(fs.readFileSync(dataFile,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
@@ -125,6 +125,6 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
 }
 if(require.main===module){
  const portal=createPortal();
- http.createServer(portal.handler).listen(Number(process.env.PORT||8787),'127.0.0.1',()=>console.log('Contractor portal listening locally behind HTTPS reverse proxy'));
+ http.createServer(portal.handler).listen(Number(process.env.PORT||8787),process.env.RAILWAY_ENVIRONMENT?'0.0.0.0':'127.0.0.1',()=>console.log('Contractor portal is accepting requests; require HTTPS and administrator protections before public use'));
 }
 module.exports={createPortal};
