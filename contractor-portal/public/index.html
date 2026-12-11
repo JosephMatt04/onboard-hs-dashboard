@@ -10,6 +10,7 @@ label{display:grid;gap:7px;font-size:13px;font-weight:700;margin:14px 0}input,te
 textarea{min-height:96px}button{background:#a4d25e;color:#102017;border:0;border-radius:8px;padding:13px 20px;font-size:14px;font-weight:800;cursor:pointer}
 button:disabled{opacity:.6}.notice{background:#3f3524;border:1px solid #907347;border-radius:9px;padding:13px;color:#ffdfa7;line-height:1.5}
 #response{margin:16px 0;font-weight:700}
+.documents{border:1px solid #55765b;border-radius:10px;margin:18px 0;padding:16px}.documents legend{font-weight:800;padding:0 6px}.documents p{font-size:12px}.acknowledge{display:flex;gap:12px;align-items:start;line-height:1.6}.acknowledge input{flex:none;width:auto;margin-top:5px;accent-color:#a4d25e}label:focus-within{color:#d4f7a6}
 </style></head><body><div class="wrap"><header><div class="brand">OC</div><div><strong>ONBOARD CORRUGATED</strong><div class="muted">Secure contractor pre-arrival submission</div></div></header>
 <h1>Contractor Gateway</h1><p class="muted">Submit your contact information, RAMS and supporting documents before attending site. Your Onboard contact will review the submission.</p>
 <div class="notice">Submitting documents does not authorise site entry or work. Follow the Onboard site induction, permit-to-work and supervisor approval procedures.</div>
@@ -22,7 +23,14 @@ button:disabled{opacity:.6}.notice{background:#3f3524;border:1px solid #907347;b
 <label>RAMS reference / revision<input name="ramsReference" maxlength="250"></label>
 <label>Competence, licences and qualifications<textarea name="competence" maxlength="2500"></textarea></label>
 <label>Additional work details / access requirements<textarea name="notes" maxlength="2500"></textarea></label>
-<label>Attach RAMS, insurance or certification (PDF, JPG, PNG; maximum 8 MB combined)<input id="documents" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<fieldset class="documents"><legend>Supporting documents</legend>
+<p class="muted">PDF, JPG or PNG · maximum 5 MB per file, 8 MB in total, eight documents altogether.</p>
+<label>RAMS / method statement<input class="document-upload" data-category="RAMS" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Public and employers' liability insurance<input class="document-upload" data-category="Insurance" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Training and competence certificates<input class="document-upload" data-category="Competence" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+<label>Other relevant documents<input class="document-upload" data-category="Other" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple></label>
+</fieldset>
+<label class="acknowledge"><input id="acknowledge" type="checkbox" required> I confirm the information submitted is accurate, and I understand that submitting it does not grant permission to access site or begin work.</label>
 <button type="submit" id="submit">Submit to Onboard</button>
 </form><p id="response" role="status"></p>
 </div><script>
@@ -44,11 +52,12 @@ const max=8*1024*1024;
 const readDocument=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('Cannot read '+file.name));reader.onload=()=>resolve({name:file.name,data:reader.result});reader.readAsDataURL(file)});
 form.onsubmit=async e=>{e.preventDefault();response.textContent='Uploading…';const submit=document.getElementById('submit');submit.disabled=true;
  try{
-  const files=Array.from(document.getElementById('documents').files);
-  if(files.length>8||files.reduce((sum,file)=>sum+file.size,0)>max)throw Error('Maximum eight documents, 8 MB combined');
-  for(const file of files){if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
-  const payload=Object.fromEntries(new FormData(form).entries());delete payload.documents;
-  payload.documents=await Promise.all(files.map(readDocument));
+  const files=Array.from(document.querySelectorAll('.document-upload')).flatMap(input=>Array.from(input.files).map(file=>({file,category:input.dataset.category})));
+  if(files.length>8||files.reduce((sum,item)=>sum+item.file.size,0)>max)throw Error('Maximum eight documents, 8 MB combined');
+  for(const item of files){const file=item.file;if(file.size>5*1024*1024||!/\.(pdf|png|jpe?g)$/i.test(file.name))throw Error('Only PDF, JPG or PNG files up to 5 MB each')}
+  const payload=Object.fromEntries(new FormData(form).entries());
+  payload.acknowledged=document.getElementById('acknowledge').checked;
+  payload.documents=await Promise.all(files.map(async ({file,category})=>({...await readDocument(file),category})));
   const result=await checkedFetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   response.textContent=result.message;form.hidden=true;
  }catch(error){response.textContent=error.message;submit.disabled=false}

@@ -6325,7 +6325,7 @@ async function importContractorPortalSubmissions(){
     if(docs.length>8)throw Error('Too many attachments');
     const attachments=docs.map(d=>{
      if(typeof d.name!=='string'||typeof d.data!=='string'||d.name.length>150||!/\.(pdf|png|jpe?g)$/i.test(d.name)||!/^data:(application\/pdf|image\/(png|jpeg));base64,[A-Za-z0-9+/=]+$/.test(d.data)||d.data.length>8*1024*1024)throw Error('Invalid contractor document');
-     return {name:d.name,size:Math.floor(d.data.split(',')[1].length*3/4),data:d.data};
+     return {name:d.name,category:['RAMS','Insurance','Competence','Other'].includes(d.category)?d.category:'Other',size:Math.floor(d.data.split(',')[1].length*3/4),data:d.data};
     });
     fresh.push({id:'cg_'+submission.id,portalSubmissionId:submission.id,name:String(submission.company).slice(0,140),
      person:String(submission.contactName).slice(0,140),leadName:String(submission.contactName).slice(0,140),
