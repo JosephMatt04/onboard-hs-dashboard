@@ -29,7 +29,7 @@ test('contractors can only view their one-time invitation and submit evidence; n
   assert.ok((await page.text()).includes('Contractor Gateway'));
   const info=await get('/api/invite/'+invite.token);
   assert.equal((await info.json()).company,'Sample Contractor');
-  const submission=await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Contractor',email:'contractor@example.test',ramsReference:'RAMS-01',documents:[]})});
+  const submission=await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Contractor',email:'contractor@example.test',ramsReference:'RAMS-01',acknowledged:true,documents:[{name:'safe-method.pdf',category:'RAMS',data:'data:application/pdf;base64,'+Buffer.from('%PDF-1.7 test','utf8').toString('base64')}]})});
   assert.equal(submission.status,201);
   assert.equal((await get('/api/invite/'+invite.token)).status,404);
   assert.equal((await get('/api/invite/'+invite.token,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,404);
@@ -38,10 +38,26 @@ test('contractors can only view their one-time invitation and submit evidence; n
   assert.equal(data.format,'onboard-contractor-portal-v1');
   assert.equal(data.submissions.length,1);
   assert.equal(data.submissions[0].contactName,'A Contractor');
+  assert.equal(data.submissions[0].documents[0].category,'RAMS');
+  assert.equal(data.submissions[0].acknowledged,true);
   assert.ok(!JSON.stringify(data).includes('records.json'));
   assert.ok(!JSON.stringify(data).includes(invite.token));
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('blank administrator key is rejected and public page is not served for unknown tokens',()=>{
  assert.throws(()=>createPortal({adminKey:'weak',dataFile:'/tmp/unused'}),/random/);
+});
+
+test('contractor submission requires the site authorisation declaration',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-ack-'));
+ const key='b'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'data.json')});
+ const {server,base}=await run(portal);
+ try{
+  const invitation=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Test Company',work:'Maintenance'})});
+  const {token}=await invitation.json();
+  const bad=await fetch(base+'/api/invite/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Person',email:'person@example.test',documents:[]})});
+  assert.equal(bad.status,400);
+  const valid=await fetch(base+'/api/invite/'+token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contactName:'A Person',email:'person@example.test',acknowledged:true,documents:[]})});
+  assert.equal(valid.status,201);
+ }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
