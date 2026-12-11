@@ -126,7 +126,7 @@ const wizardTitle=document.getElementById('wizard-title');
 const wizardStep=document.getElementById('wizard-step');
 let wizardIndex=0;
 function applyWizard(){
- const available=wizardSections.filter(s=>!s.hidden);
+ const available=wizardSections.filter(s=>s.id!=='self-registration-fields'||publicRegistration);
  if(wizardIndex>=available.length)wizardIndex=available.length-1;
  available.forEach((section,i)=>section.hidden=i!==wizardIndex);
  wizardBack.hidden=wizardIndex===0;
@@ -137,7 +137,7 @@ function applyWizard(){
  document.querySelectorAll('.wizard-tab').forEach((tab,i)=>{tab.classList.toggle('current',i===wizardIndex);tab.classList.toggle('done',i<wizardIndex);tab.hidden=i>=available.length;tab.setAttribute('aria-current',i===wizardIndex?'step':'false')});
 }
 wizardBack.addEventListener('click',()=>{wizardIndex=Math.max(0,wizardIndex-1);applyWizard();window.scrollTo({top:120,behavior:'smooth'})});
-wizardNext.addEventListener('click',()=>{const available=wizardSections.filter(s=>!s.hidden);const fields=Array.from(available[wizardIndex].querySelectorAll('input,textarea,select'));const invalid=fields.find(x=>!x.checkValidity());if(invalid){invalid.reportValidity();return;}wizardIndex=Math.min(wizardIndex+1,available.length-1);applyWizard();window.scrollTo({top:120,behavior:'smooth'})});
+wizardNext.addEventListener('click',()=>{const available=wizardSections.filter(s=>s.id!=='self-registration-fields'||publicRegistration);const fields=Array.from(available[wizardIndex].querySelectorAll('input,textarea,select'));const invalid=fields.find(x=>!x.checkValidity());if(invalid){invalid.reportValidity();return;}wizardIndex=Math.min(wizardIndex+1,available.length-1);applyWizard();window.scrollTo({top:120,behavior:'smooth'})});
 setTimeout(applyWizard,0);
-form.addEventListener('submit',e=>{const available=wizardSections.filter(s=>!s.hidden);for(let i=0;i<available.length;i++){const invalid=Array.from(available[i].querySelectorAll('input,textarea,select')).find(el=>!el.checkValidity());if(invalid){wizardIndex=i;applyWizard();invalid.reportValidity();e.preventDefault();e.stopImmediatePropagation();return}}},true);
+form.addEventListener('submit',e=>{const available=wizardSections.filter(s=>s.id!=='self-registration-fields'||publicRegistration);for(let i=0;i<available.length;i++){const invalid=Array.from(available[i].querySelectorAll('input,textarea,select')).find(el=>!el.checkValidity());if(invalid){wizardIndex=i;applyWizard();invalid.reportValidity();e.preventDefault();e.stopImmediatePropagation();return}}},true);
 </script></body></html>
