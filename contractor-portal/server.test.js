@@ -92,7 +92,7 @@ test('hosted portal has invitation landing page and a key-protected administrato
  try{
   const home=await fetch(base+'/');
   assert.equal(home.status,200);
-  assert.ok((await home.text()).includes('No login or invitation is required'));
+  assert.ok((await home.text()).includes('No account or invitation needed'));
   const adminPage=await fetch(base+'/admin');
   assert.equal(adminPage.status,200);
   const html=await adminPage.text();
@@ -119,14 +119,14 @@ test('redesigned Onboard portal works across welcome, administrator and contract
   const inviteResult=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example Engineer',work:'Machine servicing'})});
   const {token}=await inviteResult.json();
   for(const [route,labels] of [
-   ['/', ['Your work starts here.','Start contractor registration','How it works']],
+   ['/', ['Everything ready','Start registration','Before your visit']],
    ['/admin', ['Contractor control centre','Check administrator access','Generate contractor invitation','Download submissions for review']],
    ['/invite/'+token, ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']],
    ['/register', ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']]
   ]){
    const response=await fetch(base+route);assert.equal(response.status,200,route);
    const text=await response.text();
-   assert.match(text,/--cg-green:#638d24/,'Consistent Onboard visual theme: '+route);
+   assert.match(text,/--lime:#c3d417/,'Consistent Onboard visual theme: '+route);
    assert.match(text,/alt="Onboard Corrugated official logo"/,'Official logo: '+route);
    assert.match(text,/@media\(max-width:/,'Responsive layout: '+route);
    for(const label of labels)assert.ok(text.includes(label),'Missing '+label+' on '+route);
