@@ -152,7 +152,50 @@ function createPortal({adminKey=process.env.CONTRACTOR_PORTAL_ADMIN_KEY,dataFile
      save();
      return send(res,201,{id,token,expiresAt:new Date(now()+days*86400000).toISOString(),note:'Copy this token securely now. It will not be shown again.'});
     }
-    if(url.pathname==='/api/admin/submissions'&&method==='GET')
+    // Work Wallet-style document review queue. Summaries intentionally omit base64 file contents.
+   if(url.pathname==='/api/admin/overview'&&method==='GET'){
+    const statuses=['Pending Review','Information Requested','Documents Checked','Rejected'];
+    const submissions=db.submissions.map(item=>({
+     id:item.id,company:item.company,contactName:item.contactName,email:item.email,
+     work:item.work,proposedDates:item.proposedDates||'',submittedAt:item.submittedAt,
+     status:statuses.includes(item.review?.status)?item.review.status:'Pending Review',
+     reviewedAt:item.review?.reviewedAt||null,
+     reviewedBy:item.review?.reviewedBy||'',
+     documentCount:Array.isArray(item.documents)?item.documents.length:0,
+     categories:Array.from(new Set((item.documents||[]).map(d=>d.category)))
+    }));
+    return send(res,200,{submissions,count:submissions.length,
+     pending:submissions.filter(x=>x.status==='Pending Review').length,
+     checked:submissions.filter(x=>x.status==='Documents Checked').length,
+     actionRequired:submissions.filter(x=>x.status==='Information Requested').length,
+     rejected:submissions.filter(x=>x.status==='Rejected').length});
+   }
+   const recordRoute=/^\\/api\\/admin\\/submission\\/([0-9a-f-]{36})$/.exec(url.pathname);
+   if(recordRoute&&method==='GET'){
+    const record=db.submissions.find(x=>x.id===recordRoute[1]);
+    return record?send(res,200,{submission:record}):send(res,404,{error:'Submission not found'});
+   }
+   const reviewRoute=/^\\/api\\/admin\\/review\\/([0-9a-f-]{36})$/.exec(url.pathname);
+   if(reviewRoute&&method==='POST'){
+    const item=db.submissions.find(x=>x.id===reviewRoute[1]);
+    if(!item)return send(res,404,{error:'Submission not found'});
+    const input=await readBody(req);
+    const allowed=['Pending Review','Information Requested','Documents Checked','Rejected'];
+    if(!allowed.includes(input.status))return send(res,400,{error:'Invalid review status'});
+    const reviewedBy=clean(input.reviewedBy,100);
+    const note=clean(input.note,1000);
+    if(!reviewedBy)return send(res,400,{error:'Enter the name of the Onboard reviewer'});
+    if(['Information Requested','Rejected'].includes(input.status)&&!note)return send(res,400,{error:'Enter an explanation for this decision'});
+    const previous=item.review;
+    const history=Array.isArray(previous?.history)?previous.history.slice(-49):[];
+    const reviewedAt=new Date(now()).toISOString();
+    history.push({status:input.status,reviewedBy,note,reviewedAt});
+    item.review={status:input.status,reviewedBy,note,reviewedAt,history};
+    try{save()}catch(e){item.review=previous;throw e}
+    return send(res,200,{ok:true,id:item.id,review:item.review,
+     warning:'Document review is not permission to enter site or start work'});
+   }
+   if(url.pathname==='/api/admin/submissions'&&method==='GET')
      return send(res,200,{format:'onboard-contractor-portal-v1',exportedAt:new Date(now()).toISOString(),submissions:db.submissions});
     if(url.pathname==='/api/admin/invites'&&method==='GET')
      return send(res,200,{invites:db.invites.map(({tokenHash,...rest})=>rest)});
