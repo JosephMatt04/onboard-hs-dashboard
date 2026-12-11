@@ -119,7 +119,7 @@ test('redesigned Onboard portal works across welcome, administrator and contract
   const inviteResult=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example Engineer',work:'Machine servicing'})});
   const {token}=await inviteResult.json();
   for(const [route,labels] of [
-   ['/', ['Everything ready','Start registration','Before your visit']],
+   ['/', ['Everything ready','Start registration','PRE-ARRIVAL CHECKLIST']],
    ['/admin', ['Contractor control centre','Check administrator access','Generate contractor invitation','Download submissions for review']],
    ['/invite/'+token, ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']],
    ['/register', ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']]
