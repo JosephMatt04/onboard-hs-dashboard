@@ -92,7 +92,7 @@ test('hosted portal has invitation landing page and a key-protected administrato
  try{
   const home=await fetch(base+'/');
   assert.equal(home.status,200);
-  assert.ok((await home.text()).includes('No individual invitation or account is needed'));
+  assert.ok((await home.text()).includes('No login or invitation is required'));
   const adminPage=await fetch(base+'/admin');
   assert.equal(adminPage.status,200);
   const html=await adminPage.text();
@@ -110,7 +110,7 @@ test('hosted portal has invitation landing page and a key-protected administrato
  }finally{server.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
 
-test('light Onboard portal design works across welcome, administrator and contractor pages',async()=>{
+test('redesigned Onboard portal works across welcome, administrator and contractor pages',async()=>{
  const vm=require('node:vm');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'onboard-contractor-design-'));
  const key='d'.repeat(64),portal=createPortal({adminKey:key,dataFile:path.join(dir,'data.json')});
@@ -119,14 +119,15 @@ test('light Onboard portal design works across welcome, administrator and contra
   const inviteResult=await fetch(base+'/api/admin/invites',{method:'POST',headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({company:'Example Engineer',work:'Machine servicing'})});
   const {token}=await inviteResult.json();
   for(const [route,labels] of [
-   ['/', ['Making contractor paperwork simpler.','Register as a contractor and upload documents','Three simple steps']],
-   ['/admin', ['Manage contractor submissions','Check administrator access','Generate contractor invitation','Download submissions for review']],
-   ['/invite/'+token, ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']],
-   ['/register', ['Welcome to Onboard.','Your contact details','Upload your documents','Submit documents to Onboard']]
+   ['/', ['Your work starts here.','Start contractor registration','How it works']],
+   ['/admin', ['Contractor control centre','Check administrator access','Generate contractor invitation','Download submissions for review']],
+   ['/invite/'+token, ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']],
+   ['/register', ['Contractor registration.','Your contact details','Upload your documents','Submit documents to Onboard']]
   ]){
    const response=await fetch(base+route);assert.equal(response.status,200,route);
    const text=await response.text();
-   assert.match(text,/background:#f5f9f3/,'Light page background: '+route);
+   assert.match(text,/--cg-green:#638d24/,'Consistent Onboard visual theme: '+route);
+   assert.match(text,/alt="Onboard Corrugated official logo"/,'Official logo: '+route);
    assert.match(text,/@media\(max-width:/,'Responsive layout: '+route);
    for(const label of labels)assert.ok(text.includes(label),'Missing '+label+' on '+route);
    const js=text.match(/<script>([\s\S]*?)<\/script>/)?.[1];
