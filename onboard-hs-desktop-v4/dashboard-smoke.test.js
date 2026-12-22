@@ -10,7 +10,7 @@ const end=html.lastIndexOf('</script>');
 const inline=html.slice(start+8,end);
 const core=inline.slice(inline.indexOf("'use strict';"),inline.lastIndexOf("document.addEventListener('keydown'"));
 assert.ok(core.startsWith("'use strict'"));
-function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true}={}){
+function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true,strictCardLayout=false}={}){
  const elements=new Map();
  const elem=id=>{
   if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:false,onclick:null,listeners:{},focused:false,focus(){this.focused=true},querySelectorAll:()=>[],setAttribute(){},addEventListener(type,handler){this.listeners[type]=handler},classList:{add(){},remove(){},toggle(){},contains(){return false}},value:''});
@@ -18,7 +18,7 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
  };
  elem('modal-root').querySelector=selector=>selector==='.modal-backdrop'?elem('ppe-issue-modal-backdrop'):selector.startsWith('#')?elem(selector.slice(1)):null;
  const issueButtons=[];
- const document={getElementById:elem,querySelectorAll:selector=>selector==='[data-ppe-issue-remove]'?issueButtons:[],querySelector:()=>null,documentElement:{setAttribute(){},getAttribute(){return 'dark'}}};
+ const document={getElementById:id=>strictCardLayout&&['tbody','record-count'].includes(id)&&elem('content').innerHTML.includes('ssow-procedure-grid')?null:elem(id),querySelectorAll:selector=>selector==='[data-ppe-issue-remove]'?issueButtons:[],querySelector:()=>null,documentElement:{setAttribute(){},getAttribute(){return 'dark'}}};
  let writes=0;
  const openedAttachments=[];
  const window={
@@ -34,9 +34,84 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
   onboardAutoBackup:{renderSettings:()=>'<p>Backups</p>',bindControls:()=>{}}
  };
  const errors=[];
- const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout',core+"\nreturn {go,db,config,pinRestricted,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,()=>0,()=>{});
+ const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout',core+"\nreturn {go,db,config,pinRestricted,signatureRevisionLabel,signatureEntries,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,()=>0,()=>{});
  return {dashboard,elem,errors,openedAttachments,issueButtons,getWrites:()=>writes};
 }
+function signatureHarness(opts={}){
+ const h=harness({locked:false,...opts});
+ const {elem}=h;
+ const pad=elem('signature-pad');
+ let strokes=0;
+ Object.assign(pad,{width:700,height:170,getContext:()=>({beginPath(){},moveTo(){},lineTo(){},stroke(){strokes++},clearRect(){strokes=0}}),setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:700,height:170}),toDataURL:()=>'data:image/png;base64,AAAA'});
+ function fill(name='Test Employee',ack=true){
+  elem('signature-form').elements={name:{value:name},role:{value:'Operator'},revision:{value:'Rev 1.0'},ack:{checked:ack}};
+ }
+ function draw(){
+  pad.onpointerdown({button:0,pointerId:1,clientX:20,clientY:30});
+  pad.onpointermove({pointerId:1,clientX:45,clientY:50});
+  pad.onpointerup({pointerId:1});
+ }
+ function submit(){elem('signature-form').onsubmit({preventDefault(){}})}
+ return {...h,fill,draw,submit,getStrokes:()=>strokes};
+}
+test('RA register rows and SSOW procedure cards both expose signatures, including legacy records',()=>{
+ const {dashboard,elem}=signatureHarness({strictCardLayout:true});
+ dashboard.go('risk');
+ assert.match(elem('tbody').innerHTML,/data-action="signatures" data-section="risk" data-id="r1"/);
+ dashboard.go('ssow'); // real card layout has no tbody or record-count
+ assert.match(elem('content').innerHTML,/data-action="signatures" data-section="ssow" data-id="s1"/);
+ assert.match(elem('content').innerHTML,/Signatures \(0\)/);
+ dashboard.handleAction('signatures','ssow','s1');
+ assert.match(elem('modal-root').innerHTML,/Employee signatures/);
+ assert.match(elem('modal-root').innerHTML,/Mosca Strapper/);
+ assert.match(elem('modal-root').innerHTML,/Rev 1.0/);
+});
+test('handwritten SSOW acknowledgement is stored and updates the card count; blanks and unconfirmed entries are rejected',()=>{
+ const h=signatureHarness({strictCardLayout:true});
+ const {dashboard,elem,fill,draw,submit}=h;
+ dashboard.go('ssow');
+ dashboard.handleAction('signatures','ssow','s1');
+ const record=dashboard.db.ssow[0];
+ fill();submit();assert.equal(h.getWrites(),0);assert.match(h.errors.at(-1),/draw/);
+ fill('Test Employee',false);draw();submit();assert.equal(h.getWrites(),0);assert.match(h.errors.at(-1),/confirm/);
+ fill();elem('clear-signature').onclick();submit();assert.equal(h.getWrites(),0);
+ draw();submit();
+ assert.equal(h.getWrites(),1);
+ assert.equal(record.signatures.length,1);
+ assert.equal(record.signatures[0].signatureMethod,'drawn');
+ assert.equal(record.signatures[0].documentTitle,record.machine);
+ assert.equal(record.signatures[0].revision,record.revision);
+ assert.equal(record.signatures[0].acknowledged,true);
+ assert.match(record.signatures[0].signatureImage,/^data:image\/png;base64,/);
+ assert.match(elem('content').innerHTML,/Signatures \(1\)/);
+ assert.match(elem('modal-root').innerHTML,/Test Employee/);
+ assert.equal(dashboard.signatureEntries(dashboard.db.ssow[1]).length,0);
+ record.revision='Rev 2.0';
+ assert.match(dashboard.signatureRevisionLabel(record.signatures[0],record),/previous or different version/);
+});
+test('typed RA signatures preserve prior acknowledgements, show revision and survive save failure',()=>{
+ const h=signatureHarness(),{dashboard,elem,fill,submit}=h;
+ const record=dashboard.db.risk[0];record.revision='Rev 1.0';record.reference='RA-001';record.signatures=[{name:'Legacy signer',role:'Operator',date:'2026-12-01',revision:'Rev 0.9'}];
+ dashboard.go('risk');dashboard.handleAction('signatures','risk',record.id);
+ assert.match(elem('modal-root').innerHTML,/Legacy signer/);
+ assert.match(elem('modal-root').innerHTML,/legacy record/);
+ elem('signature-method').value='typed';elem('signature-method').onchange();
+ fill();elem('typed-signature').value='  ';submit();assert.equal(h.getWrites(),0);
+ elem('typed-signature').value='Test Employee';submit();
+ assert.equal(record.signatures.length,2);assert.equal(record.signatures[1].reference,'RA-001');assert.equal(record.signatures[1].typedSignature,'Test Employee');
+ assert.match(elem('tbody').innerHTML,/Signatures \(2\)/);
+ elem('filter').onchange({target:{value:'Missing sign-off'}});assert.doesNotMatch(elem('tbody').innerHTML,/Forklift Truck Operations/);
+ record.revision='Rev 2.0';elem('filter').onchange({target:{value:'Missing sign-off'}});assert.match(elem('tbody').innerHTML,/Forklift Truck Operations/);
+ const failed=signatureHarness({writeFails:true});
+ failed.dashboard.go('ssow');failed.dashboard.handleAction('signatures','ssow','s1');failed.fill();failed.draw();failed.submit();
+ assert.equal(failed.dashboard.signatureEntries(failed.dashboard.db.ssow[0]).length,0);
+ assert.match(failed.errors.at(-1),/Unable to save/);
+});
+test('signature dialog cannot open a PIN-protected document',()=>{
+ const {dashboard,elem}=signatureHarness({locked:true,sections:['ssow','risk']});
+ dashboard.handleAction('signatures','risk','r1');assert.match(elem('content').innerHTML,/PIN protected section/);
+ assert.doesNotMatch(elem('modal-root').innerHTML,/Employee signatures/);
+});
 test('attachment save refreshes the document panel before full page redraw',()=>{
  const start=inline.indexOf('function documentPanel(');
  const end=inline.indexOf('function checkPpeStockCorrection(',start);
