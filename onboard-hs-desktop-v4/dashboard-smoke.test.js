@@ -10,7 +10,7 @@ const end=html.lastIndexOf('</script>');
 const inline=html.slice(start+8,end);
 const core=inline.slice(inline.indexOf("'use strict';"),inline.lastIndexOf("document.addEventListener('keydown'"));
 assert.ok(core.startsWith("'use strict'"));
-function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true,strictCardLayout=false}={}){
+function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true,strictCardLayout=false,seedData=null,imageBitmap=null,imageCanvas=null}={}){
  const elements=new Map();
  const elem=id=>{
   if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:false,onclick:null,listeners:{},focused:false,focus(){this.focused=true},querySelectorAll:()=>[],setAttribute(){},addEventListener(type,handler){this.listeners[type]=handler},classList:{add(){},remove(){},toggle(){},contains(){return false}},value:''});
@@ -18,14 +18,15 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
  };
  elem('modal-root').querySelector=selector=>selector==='.modal-backdrop'?elem('ppe-issue-modal-backdrop'):selector.startsWith('#')?elem(selector.slice(1)):null;
  const issueButtons=[];
- const document={getElementById:id=>strictCardLayout&&['tbody','record-count'].includes(id)&&elem('content').innerHTML.includes('ssow-procedure-grid')?null:elem(id),querySelectorAll:selector=>selector==='[data-ppe-issue-remove]'?issueButtons:[],querySelector:()=>null,documentElement:{setAttribute(){},getAttribute(){return 'dark'}}};
+ const document={createElement:tag=>tag==='canvas'&&imageCanvas?imageCanvas():{},getElementById:id=>strictCardLayout&&['tbody','record-count'].includes(id)&&elem('content').innerHTML.includes('ssow-procedure-grid')?null:elem(id),querySelectorAll:selector=>selector==='[data-ppe-issue-remove]'?issueButtons:[],querySelector:()=>null,documentElement:{setAttribute(){},getAttribute(){return 'dark'}}};
  let writes=0;
+ const savedSnapshots=[];
  const openedAttachments=[];
  const window={
   localStorage:{getItem:()=>null,setItem:()=>{}},
   onboardDesktop:{
-   read:()=>({ok:true,data:null}),
-   write:()=>{writes++;return writeFails?{ok:false,error:'Simulated storage failure'}:{ok:true}},
+   read:()=>({ok:true,data:seedData}),
+   write:data=>{writes++;if(writeFails)return {ok:false,error:'Simulated storage failure'};savedSnapshots.push(JSON.parse(JSON.stringify(data)));return {ok:true}},
    openAttachment:(section,id,index)=>{openedAttachments.push({section,id,index});return Promise.resolve({ok:true})},
    pinStatus:()=>({enabled:true,sections,unlocked:!locked}),
    pinConfigure:()=>Promise.resolve({ok:true}),
@@ -34,8 +35,8 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
   onboardAutoBackup:{renderSettings:()=>'<p>Backups</p>',bindControls:()=>{}}
  };
  const errors=[];
- const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout',core+"\nreturn {go,db,config,pinRestricted,signatureRevisionLabel,signatureEntries,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,()=>0,()=>{});
- return {dashboard,elem,errors,openedAttachments,issueButtons,getWrites:()=>writes};
+ const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout','createImageBitmap',core+"\nreturn {go,db,config,pinRestricted,signatureRevisionLabel,signatureEntries,signatureMatchesVersion,employeeRoster,employeeSignoffStatus,documentSignoffSummary,setDocumentAssignments,saveEmployee,parseEmployeePaste,importEmployeePaste,normaliseSignatureImage,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,()=>0,()=>{},imageBitmap);
+ return {dashboard,elem,errors,openedAttachments,issueButtons,savedSnapshots,getWrites:()=>writes};
 }
 function signatureHarness(opts={}){
  const h=harness({locked:false,...opts});
@@ -111,6 +112,120 @@ test('signature dialog cannot open a PIN-protected document',()=>{
  const {dashboard,elem}=signatureHarness({locked:true,sections:['ssow','risk']});
  dashboard.handleAction('signatures','risk','r1');assert.match(elem('content').innerHTML,/PIN protected section/);
  assert.doesNotMatch(elem('modal-root').innerHTML,/Employee signatures/);
+});
+test('employee directory creates stable unique IDs, supports duplicate names and archives leavers',()=>{
+ const {dashboard,elem,savedSnapshots}=harness({locked:false});
+ dashboard.go('employees');assert.match(elem('content').innerHTML,/No employees added yet/);
+ const a=dashboard.saveEmployee(null,{name:'Alex Smith',number:'001',role:'Operator',department:'Corrugator',status:'Active'});
+ const b=dashboard.saveEmployee(null,{name:'Alex Smith',number:'002',role:'Driver',department:'Yard',status:'Active'});
+ assert.ok(a.ok&&b.ok);assert.notEqual(a.record.id,b.record.id);
+ assert.equal(dashboard.saveEmployee(null,{name:'Another',number:' 001 ',role:'Operator'}).ok,false);
+ assert.equal(dashboard.saveEmployee(null,{name:'Blank',number:'003',role:' '}).ok,false);
+ const updated=dashboard.saveEmployee(a.record.id,{name:'Alex S.',number:'001',role:'Operator',department:'Corrugator',status:'Inactive'});
+ assert.ok(updated.ok);assert.equal(updated.record.id,a.record.id);assert.equal(updated.record.status,'Inactive');
+ dashboard.render();assert.match(elem('content').innerHTML,/Alex S\./);assert.match(elem('content').innerHTML,/Inactive/);
+ const reload=harness({locked:false,seedData:savedSnapshots.at(-1)});
+ assert.equal(reload.dashboard.employeeRoster().length,2);
+ assert.equal(reload.dashboard.employeeRoster()[0].id,a.record.id);
+});
+test('Excel roster paste validates all rows and adds them in one atomic save',()=>{
+ const h=harness({locked:false}),{dashboard}=h;
+ const good='Employee number\tName\tRole\tDepartment\n001\tAlex Smith\tOperator\tProduction\n002\tRobin Jones\tDriver\tYard';
+ assert.equal(dashboard.parseEmployeePaste(good).rows.length,2);
+ assert.equal(dashboard.importEmployeePaste(good).count,2);
+ assert.equal(h.getWrites(),1);
+ assert.equal(dashboard.employeeRoster().length,2);
+ assert.equal(dashboard.importEmployeePaste('003\tNew Person\tOperator\n001\tDuplicate\tDriver').ok,false);
+ assert.equal(dashboard.employeeRoster().length,2);
+ assert.equal(h.getWrites(),1);
+ const failed=harness({locked:false,writeFails:true});
+ assert.equal(failed.dashboard.importEmployeePaste(good).ok,false);
+ assert.equal(failed.dashboard.employeeRoster().length,0);
+});
+test('explicit document assignment tracks only required active employees and preserves revision history',()=>{
+ const h=signatureHarness({strictCardLayout:true}),{dashboard,elem,fill,draw,submit,savedSnapshots}=h;
+ const a=dashboard.saveEmployee(null,{name:'Alex Smith',number:'001',role:'Operator',department:'Production'}).record;
+ const b=dashboard.saveEmployee(null,{name:'Alex Smith',number:'002',role:'Driver',department:'Yard'}).record;
+ const c=dashboard.saveEmployee(null,{name:'Unassigned',number:'003',role:'Operator'}).record;
+ const doc=dashboard.db.ssow[0],other=dashboard.db.risk[0];
+ assert.ok(dashboard.setDocumentAssignments('ssow',doc,[a.id,b.id,b.id, 'invalid']));
+ assert.equal(dashboard.documentSignoffSummary(doc).required,2);assert.equal(dashboard.documentSignoffSummary(other).required,0);
+ dashboard.go('employees');dashboard.handleAction('employee-tab','employees','tracker');
+ assert.match(elem('content').innerHTML,/Document acknowledgements/);
+ assert.match(elem('content').innerHTML,/Mosca Strapper/);
+ dashboard.handleAction('signatures','ssow',doc.id);
+ assert.match(elem('modal-root').innerHTML,/Required employee sign-offs/);
+ assert.match(elem('modal-root').innerHTML,/0 of 2 signed/);
+ fill('Wrong name');elem('signature-employee').value=a.id;elem('signature-employee').onchange();
+ assert.equal(elem('signature-form').elements.name.value,'Alex Smith');
+ elem('signature-form').elements.ack.checked=true;draw();submit();
+ assert.equal(doc.signatures.length,1);assert.equal(doc.signatures[0].employeeId,a.id);assert.equal(doc.signatures[0].employeeNumber,'001');
+ assert.equal(dashboard.documentSignoffSummary(doc).signed,1);
+ assert.equal(dashboard.employeeSignoffStatus(doc,b.id).label,'Outstanding');
+ assert.equal(dashboard.documentSignoffSummary(doc).outstanding,1);
+ assert.match(elem('modal-root').innerHTML,/1 of 2 signed/);
+ assert.match(elem('content').innerHTML,/1<\/td><td>1<\/td>/);
+ fill();elem('signature-employee').value=a.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;draw();submit();
+ assert.equal(doc.signatures.length,1);assert.match(h.errors.at(-1),/already signed/);
+ doc.revision='Rev 2.0';
+ assert.equal(dashboard.employeeSignoffStatus(doc,a.id).label,'Re-sign required');
+ assert.equal(dashboard.documentSignoffSummary(doc).signed,0);
+ assert.equal(doc.signatures[0].revision,'Rev 1.0');
+ dashboard.handleAction('signatures','ssow',doc.id);fill();elem('signature-employee').value=a.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;draw();submit();
+ assert.equal(doc.signatures.length,2);assert.equal(dashboard.documentSignoffSummary(doc).signed,1);
+ assert.equal(dashboard.saveEmployee(b.id,{...b,status:'Inactive'}).ok,true);
+ assert.equal(dashboard.documentSignoffSummary(doc).required,1);
+ assert.equal(dashboard.documentSignoffSummary(doc).outstanding,0);
+ assert.ok(!doc.requiredEmployeeIds.includes(c.id));assert.equal(doc.signatures.length,2);
+ dashboard.handleAction('employee-profile','employees',a.id);assert.match(elem('modal-root').innerHTML,/Mosca Strapper/);assert.match(elem('modal-root').innerHTML,/Signed/);
+ const reload=harness({locked:false,seedData:savedSnapshots.at(-1)});
+ assert.equal(reload.dashboard.documentSignoffSummary(reload.dashboard.db.ssow[0]).signed,1);
+});
+test('legacy signatures are never attributed by matching names, and no revision means no current sign-off',()=>{
+ const {dashboard}=harness({locked:false});
+ const e=dashboard.saveEmployee(null,{name:'Alex',number:'123',role:'Driver'}).record;
+ const doc=dashboard.db.risk[0];
+ doc.revision='Rev 1.0';doc.reference='RA-001';doc.requiredEmployeeIds=[e.id];
+ doc.signatures=[{name:'Alex',revision:'Rev 1.0',reference:'RA-001',documentTitle:doc.title,acknowledged:true}];
+ assert.equal(dashboard.employeeSignoffStatus(doc,e.id).label,'Outstanding');
+ doc.signatures[0].employeeId=e.id;assert.equal(dashboard.employeeSignoffStatus(doc,e.id).label,'Signed');
+ doc.signatures[0].voidedAt='2026-12-22T10:00:00Z';assert.equal(dashboard.employeeSignoffStatus(doc,e.id).label,'Outstanding');
+ doc.revision='';assert.equal(dashboard.employeeSignoffStatus(doc,e.id).label,'Revision required');
+});
+test('new linked signatures automatically assign employees, and assignment save failure rolls back',()=>{
+ const h=signatureHarness(),{dashboard,elem,fill,submit}=h;
+ const e=dashboard.saveEmployee(null,{name:'New employee',number:'001',role:'Driver'}).record;
+ const doc=dashboard.db.risk[0];doc.revision='1';dashboard.go('risk');dashboard.handleAction('signatures','risk',doc.id);
+ fill();elem('signature-employee').value=e.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;
+ elem('signature-method').value='typed';elem('signature-method').onchange();elem('typed-signature').value='New employee';submit();
+ assert.deepEqual(doc.requiredEmployeeIds,[e.id]);assert.equal(dashboard.documentSignoffSummary(doc).signed,1);
+ const failure=harness({locked:false,writeFails:true,seedData:JSON.parse(JSON.stringify(h.savedSnapshots.at(-1)))});
+ const restored=failure.dashboard.db.risk[0];assert.equal(failure.dashboard.setDocumentAssignments('risk',restored,[]),false);assert.deepEqual(restored.requiredEmployeeIds,[e.id]);
+ assert.equal(failure.dashboard.saveEmployee(e.id,{...e,name:'Changed'}).ok,false);assert.equal(failure.dashboard.employeeRoster()[0].name,'New employee');
+});
+test('employee register obeys existing PIN restrictions and does not leak roster names from unlocked sections',()=>{
+ const h=signatureHarness({locked:true,sections:['training']});const {dashboard,elem}=h;
+ dashboard.db.employees=[{id:'private',name:'Private Person',number:'123',role:'Operator',status:'Active'}];
+ dashboard.go('employees');assert.match(elem('content').innerHTML,/PIN protected section/);assert.doesNotMatch(elem('content').innerHTML,/Private Person/);
+ assert.equal(dashboard.saveEmployee(null,{name:'New',number:'111',role:'Driver'}).ok,false);
+ dashboard.go('ssow');dashboard.handleAction('signatures','ssow','s1');
+ assert.doesNotMatch(elem('modal-root').innerHTML,/Private Person/);assert.match(elem('modal-root').innerHTML,/Employee Register locked/);
+});
+test('signature image capture validates input, previews an image and saves it with the selected employee',async()=>{
+ const image='data:image/png;base64,AAAA';
+ const h=signatureHarness({imageBitmap:async()=>({width:50,height:20,close(){}}),imageCanvas:()=>({getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(50*20*4).fill(0)})}),toDataURL:()=>image})});
+ const {dashboard,elem,fill,submit}=h;
+ await assert.rejects(dashboard.normaliseSignatureImage({type:'image/svg+xml',size:100}),/PNG or JPEG/);
+ await assert.rejects(dashboard.normaliseSignatureImage({type:'image/png',size:6*1024*1024}),/5 MB/);
+ const e=dashboard.saveEmployee(null,{name:'Pad tester',number:'001',role:'Operator'}).record;
+ const doc=dashboard.db.ssow[0];dashboard.go('ssow');dashboard.handleAction('signatures','ssow',doc.id);
+ fill();elem('signature-employee').value=e.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;
+ elem('signature-method').value='padImage';elem('signature-method').onchange();submit();assert.match(h.errors.at(-1),/Paste or select/);
+ const file={type:'image/png',size:100};
+ elem('pad-image-target').onpaste({preventDefault(){},clipboardData:{items:[{kind:'file',type:'image/png',getAsFile:()=>file}]}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(elem('pad-image-preview').src,image);assert.equal(elem('pad-image-preview').hidden,false);
+ submit();assert.equal(doc.signatures[0].signatureImage,image);assert.equal(doc.signatures[0].signatureMethod,'padImage');assert.equal(doc.signatures[0].employeeId,e.id);
 });
 test('attachment save refreshes the document panel before full page redraw',()=>{
  const start=inline.indexOf('function documentPanel(');
