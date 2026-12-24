@@ -75,8 +75,8 @@ test('handwritten SSOW acknowledgement is stored and updates the card count; bla
  dashboard.go('ssow');
  dashboard.handleAction('signatures','ssow','s1');
  const record=dashboard.db.ssow[0];
- fill();submit();assert.equal(h.getWrites(),0);assert.match(h.errors.at(-1),/draw/);
- fill('Test Employee',false);draw();submit();assert.equal(h.getWrites(),0);assert.match(h.errors.at(-1),/confirm/);
+ fill();submit();assert.equal(h.getWrites(),0);assert.match(elem('signature-form-status').textContent,/draw/);
+ fill('Test Employee',false);draw();submit();assert.equal(h.getWrites(),0);assert.match(elem('signature-form-status').textContent,/confirm/);
  fill();elem('clear-signature').onclick();submit();assert.equal(h.getWrites(),0);
  draw();submit();
  assert.equal(h.getWrites(),1);
@@ -168,7 +168,7 @@ test('explicit document assignment tracks only required active employees and pre
  assert.match(elem('modal-root').innerHTML,/1 of 2 signed/);
  assert.match(elem('content').innerHTML,/1<\/td><td>1<\/td>/);
  fill();elem('signature-employee').value=a.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;draw();submit();
- assert.equal(doc.signatures.length,1);assert.match(h.errors.at(-1),/already signed/);
+ assert.equal(doc.signatures.length,1);assert.match(elem('signature-form-status').textContent,/already signed/);
  doc.revision='Rev 2.0';
  assert.equal(dashboard.employeeSignoffStatus(doc,a.id).label,'Re-sign required');
  assert.equal(dashboard.documentSignoffSummary(doc).signed,0);
@@ -222,7 +222,7 @@ test('signature image capture validates input, previews an image and saves it wi
  const e=dashboard.saveEmployee(null,{name:'Pad tester',number:'001',role:'Operator'}).record;
  const doc=dashboard.db.ssow[0];dashboard.go('ssow');dashboard.handleAction('signatures','ssow',doc.id);
  fill();elem('signature-employee').value=e.id;elem('signature-employee').onchange();elem('signature-form').elements.ack.checked=true;
- elem('signature-method').value='padImage';elem('signature-method').onchange();submit();assert.match(h.errors.at(-1),/Paste or select/);
+ elem('signature-method').value='padImage';elem('signature-method').onchange();submit();assert.match(elem('signature-form-status').textContent,/Paste or select/);
  const file={type:'image/png',size:100};
  elem('pad-image-target').onpaste({preventDefault(){},clipboardData:{items:[{kind:'file',type:'image/png',getAsFile:()=>file}]}});
  await new Promise(resolve=>setImmediate(resolve));
@@ -245,10 +245,13 @@ test('PenPower live capture arms the receiver, previews new ink and stores a lin
  assert.match(elem('modal-root').innerHTML,/Capture from PenPower pad/);
  fill();elem('signature-employee').value=e.id;elem('signature-employee').onchange();
  await elem('penpower-start').onclick();
+ assert.equal(elem('pad-image-target').focused,false);
+ assert.equal(elem('pad-image-target').contentEditable,'false');
+ assert.equal(elem('penpower-start').textContent,'Waiting for pad…');
  assert.equal(starts,1);assert.equal(polls,1);assert.match(elem('pad-image-status').textContent,/Ready/);
  assert.equal(doc.signatures,undefined);
  await timers.shift()();
- assert.equal(polls,2);assert.equal(elem('pad-image-preview').src,image);assert.equal(elem('pad-image-preview').hidden,false);
+ assert.equal(polls,2);assert.equal(elem('penpower-start').textContent,'Start pad capture');assert.equal(elem('pad-image-target').contentEditable,'false');assert.equal(elem('pad-image-preview').src,image);assert.equal(elem('pad-image-preview').hidden,false);
  elem('signature-form').elements.ack.checked=true;submit();
  assert.equal(doc.signatures.length,1);assert.equal(doc.signatures[0].signatureMethod,'penPower');assert.equal(doc.signatures[0].signatureImage,image);assert.equal(doc.signatures[0].employeeId,e.id);assert.ok(cancels>=1);
 });
@@ -265,6 +268,22 @@ test('refresh-only PenPower mode automatically receives a fresh clipboard image 
  elem('signature-form').elements.ack.checked=true;submit();
  assert.equal(doc.signatures[0].signatureMethod,'penPower');
 });
+test('PenPower validates missing signing details inline without opening a blocking alert or taking typing focus',async()=>{
+ let starts=0;
+ const h=signatureHarness({padBridge:{startPadCapture:async()=>{starts++;return {ok:true,token:'active'}},pollPadCapture:async()=>({ok:true,pending:true}),cancelPadCapture:async()=>({ok:true})}});
+ const {dashboard,elem,fill}=h;
+ dashboard.go('risk');dashboard.handleAction('signatures','risk','r1');
+ fill('',false);const fields=elem('signature-form').elements;
+ fields.name.focus=()=>{fields.name.focused=true};
+ await elem('penpower-start').onclick();
+ assert.equal(starts,0);assert.deepEqual(h.errors,[]);assert.match(elem('pad-image-status').textContent,/Enter the employee name/);
+ assert.equal(fields.name.focused,true);assert.equal(elem('pad-image-target').focused,false);
+ fields.name.value='Employee';await elem('penpower-start').onclick();
+ assert.equal(starts,1);assert.equal(elem('pad-image-target').focused,false);
+ await elem('penpower-start').onclick();assert.equal(starts,1);
+ elem('penpower-cancel').onclick();
+ assert.equal(elem('penpower-start').focused,true);assert.equal(elem('pad-image-target').contentEditable,'false');
+});
 test('changing employee or cancelling an armed PenPower receiver stops the session and rejects submission',async()=>{
  const timers=[];let cancelled=0,polls=0;
  const h=signatureHarness({padBridge:{startPadCapture:async()=>({ok:true,token:'active'}),pollPadCapture:async()=>{polls++;return {ok:true,pending:true}},cancelPadCapture:async()=>{cancelled++}},scheduler:{set:fn=>{timers.push(fn);return timers.length},clear:()=>{}}});
@@ -276,7 +295,7 @@ test('changing employee or cancelling an armed PenPower receiver stops the sessi
  await elem('penpower-start').onclick();assert.equal(polls,1);
  elem('signature-employee').value=b.id;elem('signature-employee').onchange();assert.equal(cancelled,1);
  await timers.shift()();assert.equal(polls,1);
- elem('signature-form').elements.ack.checked=true;submit();assert.match(h.errors.at(-1),/Start pad capture/);assert.equal(doc.signatures,undefined);
+ elem('signature-form').elements.ack.checked=true;submit();assert.match(elem('signature-form-status').textContent,/Start pad capture/);assert.equal(doc.signatures,undefined);
  await elem('penpower-start').onclick();elem('penpower-cancel').onclick();assert.equal(cancelled,2);
 });
 test('attachment save refreshes the document panel before full page redraw',()=>{
