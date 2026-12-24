@@ -7057,7 +7057,31 @@ async function normaliseSignatureImage(file){
   return surface.toDataURL('image/png');
  }finally{bitmap.close()}
 }
+let cancelActivePadCapture=null;
+// For older installed desktop versions, the Chromium clipboard is an optional
+// live-capture fallback. The native Windows receiver is preferred when present.
+async function browserPadSnapshot(){
+ const cb=window.navigator?.clipboard;
+ if(!cb?.read||!window.crypto?.subtle)throw Error('Automatic clipboard reading is unavailable in this version.');
+ const items=await cb.read();
+ for(const item of items){
+  const type=['image/png','image/jpeg'].find(t=>item.types.includes(t));
+  if(!type)continue;
+  const file=await item.getType(type);
+  if(!file.size||file.size>5*1024*1024)continue;
+  const digest=await window.crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  return {file,hash:Array.from(new Uint8Array(digest)).map(n=>n.toString(16).padStart(2,'0')).join('')};
+ }
+ return {file:null,hash:'empty'};
+}
+function padPngBlob(data){
+ if(typeof data!=='string'||data.length>7000000||!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data))throw Error('Invalid signature received from Windows.');
+ const binary=atob(data.slice(data.indexOf(',')+1)),bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type:'image/png'});
+}
 function openSignatures(k,id,prefillEmployeeId=''){
+ if(cancelActivePadCapture)cancelActivePadCapture();
  if(!['risk','ssow'].includes(k))return;
  if(pinRestricted(k)){closeModal();go(k);return}
  const rec=db[k].find(x=>x.id===id);if(!rec)return;
@@ -7069,26 +7093,100 @@ function openSignatures(k,id,prefillEmployeeId=''){
   return `<div class="attachment-item"><div><strong>${esc(s.name)}</strong>${s.employeeNumber?' · '+esc(s.employeeNumber):''} · ${esc(s.role)} · ${esc(s.date)}<div class="muted">${esc(signatureRevisionLabel(s,rec))}${s.reference?' · '+esc(s.reference):''}</div><div class="muted">${image}</div>${s.signedAt?'<div class="muted">Saved: '+esc(new Date(s.signedAt).toLocaleString('en-GB'))+'</div>':''}</div>${s.voidedAt?'<span class="status warn">Voided</span>':'<button class="btn small danger" type="button" data-remove-sign="'+i+'">Void</button>'}</div>`;
  }).join('');
  const now=new Date(),today=String(now.getFullYear())+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
- root.innerHTML=`<div class="modal-backdrop"><div class="modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="signature-heading"><h2 id="signature-heading">Employee signatures</h2><p class="sub">${esc(version.documentTitle)} · ${esc(version.reference||'No reference')} · ${esc(version.revision||'No revision recorded')}</p>${signatureAssignmentHTML(rec)}<h3>Saved acknowledgements (${entries.length})</h3><div class="attachment-list">${history||'<p class="muted">No one has signed yet.</p>'}</div><div class="modal-actions"><button class="btn small" type="button" id="signature-documents">View documents</button></div><h3>Add a signature</h3><p class="file-tip">Confirm the employee has read and understood the relevant document. This does not replace practical training or formal approval. Update the document revision when its contents change, so employees are flagged to re-sign.</p>${!version.revision?'<p class="notice">No revision is recorded in the register. Enter the revision from the document if known, or update the record before signing.</p>':''}<form id="signature-form">${roster.length?`<div class="form-grid" style="margin-bottom:12px"><label class="form-field"><span>Find employee</span><input class="field" type="search" id="signature-employee-search" placeholder="Name, employee number or department"></label><label class="form-field"><span>Select employee</span><select class="field" id="signature-employee" required><option value="">Choose employee…</option>${roster.map(e=>'<option value="'+esc(e.id)+'">'+esc(employeeListLabel(e))+'</option>').join('')}<option value="__manual">Unregistered employee (manual entry)</option></select></label></div><p class="file-tip">Selecting an employee links this acknowledgement to their profile and assigns them to this document for future revisions.</p>`:rosterAllowed?'<p class="file-tip">No active employees in the register. Manual entry is available; these signatures will not be linked to a profile.</p>':'<p class="file-tip">Employee Register locked. Unlock it to link a signature to an employee.</p>'}<div class="form-grid"><label class="form-field"><span>Employee name</span><input class="field" name="name" required maxlength="120" autocomplete="off"></label><label class="form-field"><span>Job role / department</span><input class="field" name="role" required maxlength="120"></label><label class="form-field"><span>Date</span><input class="field" type="date" name="date" readonly value="${today}"></label><label class="form-field"><span>Document revision</span><input class="field" name="revision" maxlength="120" value="${esc(version.revision)}" ${version.revision?'readonly':''} placeholder="e.g. Rev 1.0"></label></div><label class="form-field"><span>Signature method</span><select class="field" id="signature-method"><option value="drawn">Draw my signature</option><option value="padImage">Signature pad image (paste / upload)</option><option value="typed">Type my signature</option></select></label><label class="form-field" id="typed-signature-row" hidden><span>Typed signature (full name)</span><input class="field" id="typed-signature" maxlength="120" placeholder="Type your full name" autocomplete="off"></label><div id="drawn-signature-row"><p class="file-tip">Sign in the box with a mouse, touch screen or compatible stylus.</p><canvas id="signature-pad" width="700" height="170" style="display:block;width:100%;height:170px;border:1px solid #a3b5a7;border-radius:10px;background:white;touch-action:none" aria-label="Draw your signature"></canvas><p><button class="btn small" type="button" id="clear-signature">Clear signature</button></p></div><div id="pad-image-row" hidden><p class="file-tip">Use the PenPower software to capture a fresh signature, then paste its image here or select a PNG/JPEG file if available. Direct device integration requires a hardware test.</p><div id="pad-image-target" tabindex="0" contenteditable="true" spellcheck="false" style="background:#fff;color:#26312f;border:1px dashed #a3b5a7;border-radius:10px;padding:14px;min-height:90px" aria-label="Paste signature image">Click here and paste an image (Ctrl+V).</div><label class="form-field"><span>Or select signature image</span><input class="field" type="file" accept="image/png,image/jpeg" id="pad-image-file"></label><img id="pad-image-preview" alt="Imported signature preview" hidden style="display:block;max-width:100%;max-height:150px;background:#fff;border-radius:6px;margin-top:8px"><button class="btn small" type="button" id="pad-image-clear">Clear image</button><p class="file-tip" id="pad-image-status" role="status"></p></div><label class="checkrow"><input type="checkbox" name="ack" required><span>I confirm I have read and understood this identified ${k==='risk'?'Risk Assessment':'Safe System of Work'} and that this signature is my own.</span></label><div class="modal-actions"><button class="btn" type="button" id="close-signatures">Close</button><button class="btn primary" type="submit">Save signature</button></div></form></div></div>`;
+ root.innerHTML=`<div class="modal-backdrop"><div class="modal preview-modal" role="dialog" aria-modal="true" aria-labelledby="signature-heading"><h2 id="signature-heading">Employee signatures</h2><p class="sub">${esc(version.documentTitle)} · ${esc(version.reference||'No reference')} · ${esc(version.revision||'No revision recorded')}</p>${signatureAssignmentHTML(rec)}<h3>Saved acknowledgements (${entries.length})</h3><div class="attachment-list">${history||'<p class="muted">No one has signed yet.</p>'}</div><div class="modal-actions"><button class="btn small" type="button" id="signature-documents">View documents</button></div><h3>Add a signature</h3><p class="file-tip">Confirm the employee has read and understood the relevant document. This does not replace practical training or formal approval. Update the document revision when its contents change, so employees are flagged to re-sign.</p>${!version.revision?'<p class="notice">No revision is recorded in the register. Enter the revision from the document if known, or update the record before signing.</p>':''}<form id="signature-form">${roster.length?`<div class="form-grid" style="margin-bottom:12px"><label class="form-field"><span>Find employee</span><input class="field" type="search" id="signature-employee-search" placeholder="Name, employee number or department"></label><label class="form-field"><span>Select employee</span><select class="field" id="signature-employee" required><option value="">Choose employee…</option>${roster.map(e=>'<option value="'+esc(e.id)+'">'+esc(employeeListLabel(e))+'</option>').join('')}<option value="__manual">Unregistered employee (manual entry)</option></select></label></div><p class="file-tip">Selecting an employee links this acknowledgement to their profile and assigns them to this document for future revisions.</p>`:rosterAllowed?'<p class="file-tip">No active employees in the register. Manual entry is available; these signatures will not be linked to a profile.</p>':'<p class="file-tip">Employee Register locked. Unlock it to link a signature to an employee.</p>'}<div class="form-grid"><label class="form-field"><span>Employee name</span><input class="field" name="name" required maxlength="120" autocomplete="off"></label><label class="form-field"><span>Job role / department</span><input class="field" name="role" required maxlength="120"></label><label class="form-field"><span>Date</span><input class="field" type="date" name="date" readonly value="${today}"></label><label class="form-field"><span>Document revision</span><input class="field" name="revision" maxlength="120" value="${esc(version.revision)}" ${version.revision?'readonly':''} placeholder="e.g. Rev 1.0"></label></div><label class="form-field"><span>Signature method</span><select class="field" id="signature-method"><option value="penPower">Capture from PenPower pad</option><option value="drawn">Draw my signature</option><option value="padImage">Signature image (manual fallback)</option><option value="typed">Type my signature</option></select></label><label class="form-field" id="typed-signature-row" hidden><span>Typed signature (full name)</span><input class="field" id="typed-signature" maxlength="120" placeholder="Type your full name" autocomplete="off"></label><div id="drawn-signature-row"><p class="file-tip">Sign in the box with a mouse, touch screen or compatible stylus.</p><canvas id="signature-pad" width="700" height="170" style="display:block;width:100%;height:170px;border:1px solid #a3b5a7;border-radius:10px;background:white;touch-action:none" aria-label="Draw your signature"></canvas><p><button class="btn small" type="button" id="clear-signature">Clear signature</button></p></div><div id="pad-image-row" hidden><div id="penpower-controls" hidden><p class="file-tip">Open PenPower software in Signature Mode. Select the employee, start capture, sign on the physical pad and press OK. The signature will be received automatically where supported.</p><div class="modal-actions" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn primary" type="button" id="penpower-start">Start pad capture</button><button class="btn" type="button" id="penpower-cancel" hidden>Cancel capture</button></div></div><div id="signature-manual-help"><p class="file-tip">Optional fallback: paste a fresh signature image or choose a PNG/JPEG file.</p></div><div id="pad-image-target" tabindex="0" contenteditable="true" spellcheck="false" style="background:#fff;color:#26312f;border:1px dashed #a3b5a7;border-radius:10px;padding:14px;min-height:70px" aria-label="Signature receiver">Ready to receive a signature.</div><label class="form-field" id="signature-manual-file"><span>Or select signature image</span><input class="field" type="file" accept="image/png,image/jpeg" id="pad-image-file"></label><img id="pad-image-preview" alt="Captured signature preview" hidden style="display:block;max-width:100%;max-height:150px;background:#fff;border-radius:6px;margin-top:8px"><button class="btn small" type="button" id="pad-image-clear">Clear signature</button><p class="file-tip" id="pad-image-status" role="status"></p></div><label class="checkrow"><input type="checkbox" name="ack" required><span>I confirm I have read and understood this identified ${k==='risk'?'Risk Assessment':'Safe System of Work'} and that this signature is my own.</span></label><div class="modal-actions"><button class="btn" type="button" id="close-signatures">Close</button><button class="btn primary" type="submit">Save signature</button></div></form></div></div>`;
  const canvas=root.querySelector('#signature-pad'),ctx=canvas.getContext('2d');
  const method=root.querySelector('#signature-method'),typed=root.querySelector('#typed-signature'),typedRow=root.querySelector('#typed-signature-row'),drawnRow=root.querySelector('#drawn-signature-row');
  const form=root.querySelector('#signature-form');
  let active=null,drawn=false,padImage='',padPending=false,padGeneration=0;
- method.value=ctx?'drawn':'typed';if(!ctx)method.options[0].disabled=true;
+ let captureArmed=false,captureTimer=null,captureToken='',captureMode='',captureBaseline='',captureDeadline=0,pollBusyGeneration=-1;
+ const native=window.onboardDesktop;
+ const hasNativePad=typeof native?.startPadCapture==='function'&&typeof native?.pollPadCapture==='function'&&typeof native?.cancelPadCapture==='function';
+ method.value=hasNativePad?'penPower':ctx?'drawn':'typed';if(!ctx){const drawnOption=Array.from(method.options||[]).find(o=>o.value==='drawn');if(drawnOption)drawnOption.disabled=true}
  if(ctx){ctx.strokeStyle='#1c2f25';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round'}
  const padRow=root.querySelector('#pad-image-row'),padTarget=root.querySelector('#pad-image-target'),padFile=root.querySelector('#pad-image-file'),padPreview=root.querySelector('#pad-image-preview'),padStatus=root.querySelector('#pad-image-status');
- method.onchange=()=>{active=null;typedRow.hidden=method.value!=='typed';drawnRow.hidden=method.value!=='drawn';padRow.hidden=method.value!=='padImage';typed.required=method.value==='typed';typed.disabled=method.value!=='typed'};
- function clearPadImage(){padGeneration++;padPending=false;padImage='';padPreview.hidden=true;padPreview.removeAttribute?.('src');padFile.value='';padStatus.textContent='';padTarget.textContent='Click here and paste an image (Ctrl+V).'}
- async function receivePadImage(file){
-  clearPadImage();const generation=padGeneration;padPending=true;padStatus.textContent='Preparing image…';
-  try{const data=await normaliseSignatureImage(file);if(generation!==padGeneration||root.querySelector('#pad-image-preview')!==padPreview)return;padImage=data;padPreview.src=data;padPreview.hidden=false;padStatus.textContent='Image ready. Confirm the employee’s signature before saving.'}
+ const captureStart=root.querySelector('#penpower-start'),captureCancel=root.querySelector('#penpower-cancel');
+ const currentDialog=()=>root.querySelector('#pad-image-preview')===padPreview&&db[k].find(x=>x.id===id)===rec&&!pinRestricted(k);
+ function stopCapture(message=''){
+  captureArmed=false;captureMode='';captureBaseline='';clearTimeout(captureTimer);captureTimer=null;
+  const token=captureToken;captureToken='';if(token&&hasNativePad)Promise.resolve(native.cancelPadCapture(token)).catch(()=>{});
+  captureStart.disabled=false;captureCancel.hidden=true;
+  if(cancelActivePadCapture===stopCapture)cancelActivePadCapture=null;
+  if(message)padStatus.textContent=message;
+ }
+ function clearPadImage(){stopCapture();padGeneration++;padPending=false;padImage='';padPreview.hidden=true;padPreview.removeAttribute?.('src');padFile.value='';padStatus.textContent='';padTarget.textContent='Ready to receive a signature.'}
+ method.onchange=()=>{
+  active=null;clearPadImage();typedRow.hidden=method.value!=='typed';drawnRow.hidden=method.value!=='drawn';padRow.hidden=!['padImage','penPower'].includes(method.value);
+  root.querySelector('#penpower-controls').hidden=method.value!=='penPower';root.querySelector('#signature-manual-help').hidden=method.value!=='padImage';root.querySelector('#signature-manual-file').hidden=method.value!=='padImage';
+  typed.required=method.value==='typed';typed.disabled=method.value!=='typed';
+ };
+ async function receivePadImage(file,fromPad=false){
+  clearPadImage();const generation=padGeneration;padPending=true;padStatus.textContent='Preparing signature…';
+  try{const data=await normaliseSignatureImage(file);if(generation!==padGeneration||!currentDialog())return;padImage=data;padPreview.src=data;padPreview.hidden=false;padTarget.textContent=fromPad?'Signature received from pad.':'Signature image received.';padStatus.textContent='Signature ready. Review the preview and confirm before saving.'}
   catch(error){if(generation===padGeneration)padStatus.textContent=error.message}
   finally{if(generation===padGeneration)padPending=false}
  }
- padTarget.onpaste=e=>{e.preventDefault();const file=Array.from(e.clipboardData?.items||[]).find(x=>x.kind==='file'&&/^image\/(png|jpeg)$/.test(x.type))?.getAsFile()||Array.from(e.clipboardData?.files||[]).find(x=>/^image\/(png|jpeg)$/.test(x.type));if(file)receivePadImage(file);else padStatus.textContent='No PNG or JPEG image found in the clipboard. Try selecting an image file.'};
- padTarget.onbeforeinput=e=>e.preventDefault();padTarget.ondrop=e=>{e.preventDefault();const file=e.dataTransfer?.files?.[0];if(file)receivePadImage(file)};
- padFile.onchange=()=>{const file=padFile.files?.[0];if(file)receivePadImage(file)};
+ async function pollCapture(generation){
+  if(!captureArmed||generation!==padGeneration||pollBusyGeneration===generation)return;
+  if(!currentDialog()||method.value!=='penPower'){stopCapture();return}
+  if(Date.now()>=captureDeadline){stopCapture('No new signature received. Start capture again, sign on the pad and press OK.'+(!hasNativePad?' If it still does not appear, install the latest Windows dashboard update for native pad capture.':''));return}
+  pollBusyGeneration=generation;
+  try{
+   if(captureMode==='native'){
+    const response=await native.pollPadCapture(captureToken);
+    if(!captureArmed||generation!==padGeneration||!currentDialog())return;
+    if(response?.image){await receivePadImage(padPngBlob(response.image),true);return}
+    if(response?.done||response?.ok===false){stopCapture(response.error||'Capture ended. Start again.');return}
+   }else if(captureMode==='browser'&&(!document.hasFocus||document.hasFocus())){
+    const response=await browserPadSnapshot();
+    if(!captureArmed||generation!==padGeneration||!currentDialog())return;
+    if(response.file&&response.hash!==captureBaseline){await receivePadImage(response.file,true);return}
+   }
+  }catch(error){
+   if(captureArmed&&generation===padGeneration){captureMode='event';padStatus.textContent='Waiting for the PenPower application to send its image. Keep the signature receiver focused, then press OK on the pad.'}
+  }finally{
+   if(pollBusyGeneration===generation)pollBusyGeneration=-1;
+   if(captureArmed&&generation===padGeneration)captureTimer=setTimeout(()=>pollCapture(generation),captureMode==='native'?150:300);
+  }
+ }
+ captureStart.onclick=async()=>{
+  if(employeeSelect&&!employeeSelect.value){alert('Select the employee before starting pad capture.');return}
+  if(!form.elements?.name?.value.trim()||!form.elements?.role?.value.trim()){alert('Enter the employee name and role before starting pad capture.');return}
+  clearPadImage();form.elements.ack.checked=false;const generation=padGeneration;captureArmed=true;captureDeadline=Date.now()+90000;captureStart.disabled=true;captureCancel.hidden=false;cancelActivePadCapture=stopCapture;
+  padStatus.textContent='Connecting signature receiver…';padTarget.focus();
+  if(hasNativePad){
+   try{
+    const result=await native.startPadCapture();
+    if(!captureArmed||generation!==padGeneration||!currentDialog()){if(result?.token)Promise.resolve(native.cancelPadCapture(result.token)).catch(()=>{});return}
+    if(!result?.ok){stopCapture(result?.error||'Unable to start pad capture.');return}
+    captureToken=result.token;captureMode='native';
+   }catch(error){if(captureArmed&&generation===padGeneration)stopCapture('Unable to start Windows capture: '+error.message);return}
+  }else{
+   try{
+    const baseline=await browserPadSnapshot();
+    if(!captureArmed||generation!==padGeneration||!currentDialog())return;
+    captureBaseline=baseline.hash;captureMode='browser';
+   }catch(error){if(!captureArmed||generation!==padGeneration)return;captureMode='event'}
+  }
+  if(!captureArmed||generation!==padGeneration||!currentDialog())return;
+  padTarget.textContent='Waiting for signature from PenPower…';
+  padStatus.textContent='Ready. Sign on your PenPower pad, then press OK. Keep the dashboard in front.';
+  padTarget.focus();await pollCapture(generation);
+ };
+ captureCancel.onclick=()=>{clearPadImage();padStatus.textContent='Capture cancelled.'};
+ padTarget.onpaste=e=>{
+  e.preventDefault();
+  const file=Array.from(e.clipboardData?.items||[]).find(x=>x.kind==='file'&&/^image\/(png|jpeg)$/.test(x.type))?.getAsFile()||Array.from(e.clipboardData?.files||[]).find(x=>/^image\/(png|jpeg)$/.test(x.type));
+  if(method.value==='penPower'){
+   if(!captureArmed)return;
+   // Native or browser polling detects changes rather than accepting a stale paste.
+   if(captureMode==='event'&&file)receivePadImage(file,true);
+   else if(pollBusyGeneration!==padGeneration)pollCapture(padGeneration);
+  }else if(method.value==='padImage'){if(file)receivePadImage(file);else padStatus.textContent='No PNG or JPEG in the clipboard.'}
+ };
+ padTarget.onbeforeinput=e=>e.preventDefault();padTarget.ondrop=e=>{e.preventDefault();const file=e.dataTransfer?.files?.[0];if(method.value==='padImage'&&file)receivePadImage(file)};
+ padFile.onchange=()=>{const file=padFile.files?.[0];if(method.value==='padImage'&&file)receivePadImage(file)};
  root.querySelector('#pad-image-clear').onclick=clearPadImage;
+ for(const field of ['name','role'])if(form.elements?.[field])form.elements[field].oninput=()=>{if(method.value==='penPower'){clearPadImage();if(form.elements.ack)form.elements.ack.checked=false}};
  method.onchange();
  function position(e){const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*canvas.width/b.width,y:(e.clientY-b.top)*canvas.height/b.height}}
  canvas.onpointerdown=e=>{if(!ctx||e.button!==0||active!==null)return;active=e.pointerId;canvas.setPointerCapture(e.pointerId);const p=position(e);ctx.beginPath();ctx.moveTo(p.x,p.y)};
@@ -7113,7 +7211,7 @@ function openSignatures(k,id,prefillEmployeeId=''){
   };
   if(roster.some(e=>e.id===prefillEmployeeId)){employeeSelect.value=prefillEmployeeId;selectEmployee()}
  }
- root.querySelector('#signature-documents').onclick=()=>documentPanel(k,id);
+ root.querySelector('#signature-documents').onclick=()=>{stopCapture();documentPanel(k,id)};
  root.querySelector('#close-signatures').onclick=closeModal;
  root.querySelectorAll('[data-remove-sign]').forEach(b=>b.onclick=()=>{
   if(pinRestricted(k)||!confirm('Void this acknowledgement? It will remain in the audit history but will no longer count as signed.'))return;
@@ -7128,18 +7226,19 @@ function openSignatures(k,id,prefillEmployeeId=''){
   const name=person?.name||form.elements.name.value.trim(),role=person?.role||form.elements.role.value.trim(),revision=version.revision||form.elements.revision.value.trim();
   if(person&&employeeSignoffStatus(rec,person.id).current){alert('This employee has already signed the current revision.');return}
   if(!name||!role||!form.elements.ack.checked){alert('Enter the employee name and role, then confirm the acknowledgement.');return}
-  if(!['drawn','typed','padImage'].includes(method.value)){alert('Choose a signature method.');return}
+  if(!['drawn','typed','padImage','penPower'].includes(method.value)){alert('Choose a signature method.');return}
   if(method.value==='drawn'&&!drawn){alert('Please draw your signature before saving.');return}
   if(method.value==='typed'&&!typed.value.trim()){alert('Please type your signature before saving.');return}
   if(method.value==='padImage'&&(padPending||!padImage)){alert('Paste or select a signature image and wait for its preview before saving.');return}
-  const sig={name,role,date:today,revision,reference:version.reference,documentTitle:version.documentTitle,signedAt:new Date().toISOString(),acknowledged:true,signatureMethod:method.value,typedSignature:method.value==='typed'?typed.value.trim():'',signatureImage:method.value==='drawn'?canvas.toDataURL('image/png'):method.value==='padImage'?padImage:'',...(person?{employeeId:person.id,employeeNumber:person.number,department:person.department||''}:{})};
+  if(method.value==='penPower'&&(padPending||captureArmed||!padImage)){alert('Start pad capture, sign on the PenPower pad and press OK. Wait for the signature preview before saving.');return}
+  const sig={name,role,date:today,revision,reference:version.reference,documentTitle:version.documentTitle,signedAt:new Date().toISOString(),acknowledged:true,signatureMethod:method.value,typedSignature:method.value==='typed'?typed.value.trim():'',signatureImage:method.value==='drawn'?canvas.toDataURL('image/png'):['padImage','penPower'].includes(method.value)?padImage:'',...(person?{employeeId:person.id,employeeNumber:person.number,department:person.department||''}:{})};
   const old=rec.signatures,oldAssignments=rec.requiredEmployeeIds;rec.signatures=[...signatureEntries(rec),sig];
   if(person)rec.requiredEmployeeIds=[...new Set([...assignmentIds(rec),person.id])];
   if(!save()){rec.signatures=old;rec.requiredEmployeeIds=oldAssignments;return}refreshSignatureRegister(k);openSignatures(k,id);toast('Acknowledgement saved');
  };
  root.querySelector('.modal-backdrop').onclick=e=>{if(e.target.classList.contains('modal-backdrop'))closeModal()};
 }
-function closeModal(){document.getElementById('modal-root').innerHTML='';if(section==='ppeStock'&&ppeWorkspaceTab==='allocate')document.getElementById('ppe-allocate-scan-code')?.focus()}
+function closeModal(){if(cancelActivePadCapture)cancelActivePadCapture();document.getElementById('modal-root').innerHTML='';if(section==='ppeStock'&&ppeWorkspaceTab==='allocate')document.getElementById('ppe-allocate-scan-code')?.focus()}
 function printPermitPDF(id){
  const r=db.permits.find(x=>x.id===id);if(!r)return;
  const clean=v=>esc(v||'—').replace(/\n/g,'<br>');

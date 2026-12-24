@@ -2,6 +2,9 @@
 const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('onboardDesktop', Object.freeze({
   pinStatus: () => ipcRenderer.sendSync('pin:status'),
+  startPadCapture: () => ipcRenderer.invoke('pad:start'),
+  pollPadCapture: (token) => ipcRenderer.invoke('pad:poll',token),
+  cancelPadCapture: (token) => ipcRenderer.invoke('pad:cancel',token),
   pinVerify: (pin) => ipcRenderer.invoke('pin:verify',pin),
   pinConfigure: (pin,sections,currentPin) => ipcRenderer.invoke('pin:configure',pin,sections,currentPin),
   pinLock: () => ipcRenderer.invoke('pin:lock'),

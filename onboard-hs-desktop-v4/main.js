@@ -1,5 +1,5 @@
 'use strict';
-const {app, BrowserWindow, ipcMain, dialog, shell, Menu, session} = require('electron');
+const {app, BrowserWindow, ipcMain, dialog, shell, Menu, session, clipboard} = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -101,6 +101,15 @@ const bundledUi=path.join(__dirname,'app','index.html');
 const liveUiUpdates=createLiveUiUpdates({app,getWindow:()=>mainWindow,bundledUi});
 const {createOfficePreview}=require('./office-preview');
 const previewSavedOfficeAttachment=createOfficePreview({readRecords,tempDirectory:()=>app.getPath('temp')});
+const {createPadCapture}=require('./pad-capture');
+const padCapture=createPadCapture({clipboard});
+// Only the local dashboard's top-level renderer may arm or receive a signature.
+function validPadSender(event){
+ if(!mainWindow||mainWindow.isDestroyed()||event.sender!==mainWindow.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)return false;
+ const {pathToFileURL}=require('node:url');
+ return [bundledUi,liveUiUpdates.liveFile].map(p=>pathToFileURL(p).href).includes(event.senderFrame.url);
+}
+
 
 async function savePermitPDF(html,reference){
  if(typeof html!=='string'||html.length>1000000||!html.startsWith('<!doctype html>'))throw Error('Invalid permit document');
@@ -182,6 +191,9 @@ function createWindow() {
     const allowed=new Set([require('node:url').pathToFileURL(bundledUi).href,require('node:url').pathToFileURL(liveUiUpdates.liveFile).href]);
     if(!allowed.has(url))event.preventDefault();
   });
+  const padOwner=mainWindow.webContents.id;
+  mainWindow.webContents.on('did-start-navigation',(_event,_url,_inPlace,isMainFrame)=>{if(isMainFrame)padCapture.cancelOwner(padOwner)});
+  mainWindow.webContents.once('destroyed',()=>padCapture.cancelOwner(padOwner));
   mainWindow.loadFile(liveUiUpdates.activeUi());
   // Recovery shortcut if a refreshed interface fails: Ctrl+Shift+Alt+B restores the bundled UI.
   mainWindow.webContents.on('before-input-event',(_event,input)=>{
@@ -195,7 +207,10 @@ app.whenReady().then(() => {
   ipcMain.on('pin:status',(event)=>{event.returnValue=sectionPin.status()});
   ipcMain.handle('pin:verify',(_event,pin)=>sectionPin.verify(pin));
   ipcMain.handle('pin:configure',(_event,pin,sections,currentPin)=>sectionPin.configure(pin,sections,currentPin));
-  ipcMain.handle('pin:lock',()=>sectionPin.lock());
+  ipcMain.handle('pin:lock',()=>{if(mainWindow&&!mainWindow.isDestroyed())padCapture.cancelOwner(mainWindow.webContents.id);return sectionPin.lock()});
+  ipcMain.handle('pad:start',event=>validPadSender(event)&&mainWindow.isFocused()?padCapture.start(event.sender.id):{ok:false,error:'Open and focus the dashboard before capturing a signature.'});
+  ipcMain.handle('pad:poll',(event,token)=>validPadSender(event)?mainWindow.isFocused()?padCapture.poll(event.sender.id,token):{ok:true,pending:true}:{ok:false,done:true,error:'Capture unavailable.'});
+  ipcMain.handle('pad:cancel',(event,token)=>validPadSender(event)?padCapture.cancel(event.sender.id,token):{ok:false});
   ipcMain.handle('backup:status',()=>backupStatus());
   ipcMain.handle('backup:choose',()=>chooseBackupFolder());
   ipcMain.handle('backup:now',()=>backupNow());

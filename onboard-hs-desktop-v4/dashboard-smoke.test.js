@@ -10,7 +10,7 @@ const end=html.lastIndexOf('</script>');
 const inline=html.slice(start+8,end);
 const core=inline.slice(inline.indexOf("'use strict';"),inline.lastIndexOf("document.addEventListener('keydown'"));
 assert.ok(core.startsWith("'use strict'"));
-function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true,strictCardLayout=false,seedData=null,imageBitmap=null,imageCanvas=null}={}){
+function harness({locked=true,sections=['training','incidents','ppe'],writeFails=false,confirmResult=true,strictCardLayout=false,seedData=null,imageBitmap=null,imageCanvas=null,padBridge=null,scheduler=null,browserClipboard=null}={}){
  const elements=new Map();
  const elem=id=>{
   if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:false,onclick:null,listeners:{},focused:false,focus(){this.focused=true},querySelectorAll:()=>[],setAttribute(){},addEventListener(type,handler){this.listeners[type]=handler},classList:{add(){},remove(){},toggle(){},contains(){return false}},value:''});
@@ -23,11 +23,13 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
  const savedSnapshots=[];
  const openedAttachments=[];
  const window={
+  ...(browserClipboard?{navigator:{clipboard:browserClipboard},crypto:globalThis.crypto}:{}),
   localStorage:{getItem:()=>null,setItem:()=>{}},
   onboardDesktop:{
    read:()=>({ok:true,data:seedData}),
    write:data=>{writes++;if(writeFails)return {ok:false,error:'Simulated storage failure'};savedSnapshots.push(JSON.parse(JSON.stringify(data)));return {ok:true}},
    openAttachment:(section,id,index)=>{openedAttachments.push({section,id,index});return Promise.resolve({ok:true})},
+   ...(padBridge||{}),
    pinStatus:()=>({enabled:true,sections,unlocked:!locked}),
    pinConfigure:()=>Promise.resolve({ok:true}),
    pinLock:()=>Promise.resolve({enabled:true,sections,unlocked:false})
@@ -35,7 +37,7 @@ function harness({locked=true,sections=['training','incidents','ppe'],writeFails
   onboardAutoBackup:{renderSettings:()=>'<p>Backups</p>',bindControls:()=>{}}
  };
  const errors=[];
- const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout','createImageBitmap',core+"\nreturn {go,db,config,pinRestricted,signatureRevisionLabel,signatureEntries,signatureMatchesVersion,employeeRoster,employeeSignoffStatus,documentSignoffSummary,setDocumentAssignments,saveEmployee,parseEmployeePaste,importEmployeePaste,normaliseSignatureImage,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,()=>0,()=>{},imageBitmap);
+ const dashboard=new Function('window','document','alert','confirm','setTimeout','clearTimeout','createImageBitmap',core+"\nreturn {go,db,config,pinRestricted,signatureRevisionLabel,signatureEntries,signatureMatchesVersion,employeeRoster,employeeSignoffStatus,documentSignoffSummary,setDocumentAssignments,saveEmployee,parseEmployeePaste,importEmployeePaste,normaliseSignatureImage,save,lockProtectedTabs,render,handleAction,sectionWorkflow,checkPpeStockCorrection,ppeIssueRecordsFiltered,ppeEmployeeIssueRecordsHTML,bindPpeIssueSearch,removePpeIssueRecord,openPpeIssueRemovalDialog,refreshPpeIssueRecords,ppeWorkspaceTabs,ppeAllocationHTML,printPpeDeskRegister,ppeRollLabelDocument,spreadsheetRange,spreadsheetDisplayValue,ppeBarcodeSvg,ppeProductPrefix,ppeLookupProduct,ppeLookupUnit,openAttachmentDirectly,attachmentHTML,bindPpeAllocation,createPpeAllocation,issuePpeAllocation,individualPpeLabelsHTML,printPpeLabels,nextPpeBarcode,nextPpeUnitBarcode,ppeTabForItem,ppeVisibleStockItems,ppeStockRegisterHTML,ensurePpeBarcodes,bindPpeScanner,receivePpeStock,ppeReceiveHTML,bindPpeReceive,setRiskCategory:(name)=>{riskCategoryFilter=name;updateRows()}};")(window,document,msg=>errors.push(String(msg)),()=>confirmResult,scheduler?.set||(()=>0),scheduler?.clear||(()=>{}),imageBitmap);
  return {dashboard,elem,errors,openedAttachments,issueButtons,savedSnapshots,getWrites:()=>writes};
 }
 function signatureHarness(opts={}){
@@ -226,6 +228,56 @@ test('signature image capture validates input, previews an image and saves it wi
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(elem('pad-image-preview').src,image);assert.equal(elem('pad-image-preview').hidden,false);
  submit();assert.equal(doc.signatures[0].signatureImage,image);assert.equal(doc.signatures[0].signatureMethod,'padImage');assert.equal(doc.signatures[0].employeeId,e.id);
+});
+test('PenPower live capture arms the receiver, previews new ink and stores a linked signature without an upload',async()=>{
+ const image='data:image/png;base64,AAAA';
+ let starts=0,polls=0,cancels=0;
+ const timers=[];
+ const h=signatureHarness({
+  padBridge:{startPadCapture:async()=>{starts++;return {ok:true,token:'fresh'}},pollPadCapture:async()=>++polls===1?{ok:true,pending:true}:{ok:true,image},cancelPadCapture:async()=>{cancels++}},
+  scheduler:{set:fn=>{timers.push(fn);return timers.length},clear:()=>{}},
+  imageBitmap:async()=>({width:50,height:20,close(){}}),imageCanvas:()=>({getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(50*20*4).fill(0)})}),toDataURL:()=>image})
+ });
+ const {dashboard,elem,fill,submit}=h;
+ const e=dashboard.saveEmployee(null,{name:'Pad user',number:'001',role:'Operator'}).record;
+ const doc=dashboard.db.ssow[0];dashboard.go('ssow');dashboard.handleAction('signatures','ssow',doc.id);
+ assert.equal(elem('signature-method').value,'penPower');
+ assert.match(elem('modal-root').innerHTML,/Capture from PenPower pad/);
+ fill();elem('signature-employee').value=e.id;elem('signature-employee').onchange();
+ await elem('penpower-start').onclick();
+ assert.equal(starts,1);assert.equal(polls,1);assert.match(elem('pad-image-status').textContent,/Ready/);
+ assert.equal(doc.signatures,undefined);
+ await timers.shift()();
+ assert.equal(polls,2);assert.equal(elem('pad-image-preview').src,image);assert.equal(elem('pad-image-preview').hidden,false);
+ elem('signature-form').elements.ack.checked=true;submit();
+ assert.equal(doc.signatures.length,1);assert.equal(doc.signatures[0].signatureMethod,'penPower');assert.equal(doc.signatures[0].signatureImage,image);assert.equal(doc.signatures[0].employeeId,e.id);assert.ok(cancels>=1);
+});
+test('refresh-only PenPower mode automatically receives a fresh clipboard image with no native bridge',async()=>{
+ const image='data:image/png;base64,AAAA',timers=[];
+ let current='old signature',reads=0;
+ const h=signatureHarness({browserClipboard:{read:async()=>{reads++;return [{types:['image/png'],getType:async()=>new Blob([current],{type:'image/png'})}]}},scheduler:{set:fn=>{timers.push(fn);return timers.length},clear:()=>{}},imageBitmap:async()=>({width:50,height:20,close(){}}),imageCanvas:()=>({getContext:()=>({fillRect(){},drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(50*20*4).fill(0)})}),toDataURL:()=>image})});
+ const {dashboard,elem,fill,submit}=h;
+ const doc=dashboard.db.ssow[0];dashboard.go('ssow');dashboard.handleAction('signatures','ssow',doc.id);
+ fill();elem('signature-method').value='penPower';elem('signature-method').onchange();
+ await elem('penpower-start').onclick();assert.equal(reads,2);
+ assert.equal(elem('pad-image-preview').hidden,true);
+ current='new signature';await timers.shift()();assert.equal(elem('pad-image-preview').src,image);
+ elem('signature-form').elements.ack.checked=true;submit();
+ assert.equal(doc.signatures[0].signatureMethod,'penPower');
+});
+test('changing employee or cancelling an armed PenPower receiver stops the session and rejects submission',async()=>{
+ const timers=[];let cancelled=0,polls=0;
+ const h=signatureHarness({padBridge:{startPadCapture:async()=>({ok:true,token:'active'}),pollPadCapture:async()=>{polls++;return {ok:true,pending:true}},cancelPadCapture:async()=>{cancelled++}},scheduler:{set:fn=>{timers.push(fn);return timers.length},clear:()=>{}}});
+ const {dashboard,elem,fill,submit}=h;
+ const a=dashboard.saveEmployee(null,{name:'One',number:'01',role:'Operator'}).record;
+ const b=dashboard.saveEmployee(null,{name:'Two',number:'02',role:'Operator'}).record;
+ const doc=dashboard.db.risk[0];doc.revision='1';dashboard.go('risk');dashboard.handleAction('signatures','risk',doc.id);
+ fill();elem('signature-employee').value=a.id;elem('signature-employee').onchange();
+ await elem('penpower-start').onclick();assert.equal(polls,1);
+ elem('signature-employee').value=b.id;elem('signature-employee').onchange();assert.equal(cancelled,1);
+ await timers.shift()();assert.equal(polls,1);
+ elem('signature-form').elements.ack.checked=true;submit();assert.match(h.errors.at(-1),/Start pad capture/);assert.equal(doc.signatures,undefined);
+ await elem('penpower-start').onclick();elem('penpower-cancel').onclick();assert.equal(cancelled,2);
 });
 test('attachment save refreshes the document panel before full page redraw',()=>{
  const start=inline.indexOf('function documentPanel(');
